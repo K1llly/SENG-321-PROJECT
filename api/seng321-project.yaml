@@ -1,8 +1,11 @@
 openapi: 3.1.0
 info:
   title: Education Management System API
-  version: 0.1.0
-  description: Fundamental API contract for class capacities, teacher assignments, grade management, and automated pass/fail report card generation.
+  version: 0.2.0
+  description: >-
+    API contract for the Sprint 3 MVP: local authentication and RBAC, institution setup,
+    classroom/capacity management, course and teacher assignment, daily attendance,
+    flexible exam weighting, weighted averages, and report card generation.
   license:
     name: MIT License
     identifier: MIT
@@ -15,10 +18,27 @@ servers:
 security:
   - bearerAuth: []
 
+tags:
+  - name: Auth
+    description: Local authentication and current-user profile.
+  - name: Users
+    description: Manager user management.
+  - name: Setup
+    description: Institution preset and setup wizard core.
+  - name: Classes
+    description: Classrooms, capacity, and enrollments.
+  - name: Courses
+    description: Courses and teacher assignment.
+  - name: Attendance
+    description: Daily attendance tracking.
+  - name: Grading
+    description: Exam weights, grade entry, and report cards.
+
 paths:
   /auth/login:
     post:
       operationId: loginUser
+      tags: [Auth]
       summary: Log in with username and password (US-01)
       description: Authenticates a user against the local database and returns a role-based JWT access token.
       security: []
@@ -49,9 +69,118 @@ paths:
                 code: INVALID_CREDENTIALS
                 detail: Username or password is incorrect.
 
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [Auth]
+      summary: Get the authenticated user's profile (US-01)
+      responses:
+        '200':
+          description: The authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [Users]
+      summary: List users (MANAGER)
+      parameters:
+        - in: query
+          name: role
+          required: false
+          schema:
+            $ref: '#/components/schemas/Role'
+      responses:
+        '200':
+          description: Users visible to the manager
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createUser
+      tags: [Users]
+      summary: Create a user (MANAGER)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewUser'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /setup/preset:
+    get:
+      operationId: getInstitutionPreset
+      tags: [Setup]
+      summary: Get the active institution preset (US-06)
+      responses:
+        '200':
+          description: The active institution preset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutionPreset'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateInstitutionPreset
+      tags: [Setup]
+      summary: Create or update the institution preset (US-06)
+      description: Persists the institution type, academic term, passing score, and absence threshold used by the grading and attendance rules.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInstitutionPreset'
+      responses:
+        '200':
+          description: The saved institution preset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstitutionPreset'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /classes:
     get:
       operationId: listClasses
+      tags: [Classes]
       summary: List classes and their capacity (US-02)
       description: Returns the classes/sections visible to the authenticated user, with their configured and remaining capacity.
       responses:
@@ -61,24 +190,286 @@ paths:
             application/json:
               schema:
                 type: array
-                items: 
+                items:
                   $ref: '#/components/schemas/ClassRoom'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-                  
+    post:
+      operationId: createClass
+      tags: [Classes]
+      summary: Create a class/section with a maximum capacity (US-02)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewClass'
+      responses:
+        '201':
+          description: Class created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassRoom'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /classes/{classId}:
+    get:
+      operationId: getClass
+      tags: [Classes]
+      summary: Get a class with its courses, teachers, and occupancy (US-02)
+      parameters:
+        - $ref: '#/components/parameters/ClassId'
+      responses:
+        '200':
+          description: Class detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /classes/{classId}/enrollments:
+    post:
+      operationId: enrollStudent
+      tags: [Classes]
+      summary: Enroll a student in a class within an atomic capacity check (US-02)
+      description: Runs the remaining-seat check and the insert inside a single transaction; a full class returns 409.
+      parameters:
+        - $ref: '#/components/parameters/ClassId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollStudent'
+      responses:
+        '201':
+          description: Student enrolled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enrollment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /classes/{classId}/courses:
+    get:
+      operationId: listCourses
+      tags: [Courses]
+      summary: List the courses of a class (US-02)
+      parameters:
+        - $ref: '#/components/parameters/ClassId'
+      responses:
+        '200':
+          description: Courses of the class
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Course'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createCourse
+      tags: [Courses]
+      summary: Create a course under a class (US-02, US-03)
+      parameters:
+        - $ref: '#/components/parameters/ClassId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCourse'
+      responses:
+        '201':
+          description: Course created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Course'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /classes/{classId}/teachers:
+    post:
+      operationId: assignTeacher
+      tags: [Courses]
+      summary: Assign a teacher to a course of a class (US-02)
+      parameters:
+        - $ref: '#/components/parameters/ClassId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignTeacher'
+      responses:
+        '201':
+          description: Teacher assigned to the course
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CourseTeacher'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /courses/{courseId}/exam-config:
+    get:
+      operationId: getExamConfig
+      tags: [Grading]
+      summary: Get the exam types and weights of a course (US-03)
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      responses:
+        '200':
+          description: Exam configuration of the course
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamConfigList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateExamConfig
+      tags: [Grading]
+      summary: Replace the exam weights of a course; the weights must sum to 100 (US-03)
+      description: Only the teacher assigned to the course may configure its exam weights.
+      parameters:
+        - $ref: '#/components/parameters/CourseId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateExamConfig'
+      responses:
+        '200':
+          description: Saved exam configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamConfigList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /classes/{classId}/attendance:
+    post:
+      operationId: recordAttendance
+      tags: [Attendance]
+      summary: Record Present/Absent/Late attendance for a class on a date (US-03)
+      description: Re-submitting the same date updates the existing records instead of duplicating them.
+      parameters:
+        - $ref: '#/components/parameters/ClassId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAttendance'
+      responses:
+        '201':
+          description: Attendance recorded
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttendanceRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /students/{studentId}/attendance:
+    get:
+      operationId: getStudentAttendance
+      tags: [Attendance]
+      summary: Get a student's attendance history and absence totals (US-03)
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Attendance history of the student
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentAttendance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /students/{studentId}/grades:
     post:
       operationId: addGrade
+      tags: [Grading]
       summary: Add an exam grade for a student (US-03)
-      description: Records one exam score (0–100) with its weight for a student; only the teacher assigned to the student's class may add grades.
+      description: Records one exam score (0-100) for a configured exam type of a course; only the teacher assigned to the course may add grades.
       parameters:
-        - in: path
-          name: studentId
-          required: true
-          schema:
-            type: string
+        - $ref: '#/components/parameters/StudentId'
       requestBody:
         required: true
         content:
@@ -94,18 +485,34 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-          
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /students/{studentId}/report-card:
     get:
       operationId: getReportCard
+      tags: [Grading]
       summary: Get a student's weighted report card (US-04)
-      description: Returns the weighted average and pass/fail result computed from the configured exam weights.
+      description: >-
+        Returns the weighted average and pass/fail result per course. When the exam weights of a
+        course do not sum to 100, the course is returned with status PROVISIONAL; requesting a
+        finalized report card for such a course returns 422.
       parameters:
-        - in: path
-          name: studentId
-          required: true
+        - $ref: '#/components/parameters/StudentId'
+        - in: query
+          name: courseId
+          required: false
+          description: Restrict the report card to a single course.
           schema:
             type: string
+            format: uuid
+        - in: query
+          name: final
+          required: false
+          description: When true, request a finalized report card and reject incomplete exam weights with 422.
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Weighted grade calculation and report card status
@@ -118,11 +525,9 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
-          description: Student not found
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
 
 components:
   securitySchemes:
@@ -132,14 +537,57 @@ components:
       bearerFormat: JWT
       description: JWT access token returned by POST /auth/login. The token carries the user's role (MANAGER, TEACHER, STUDENT).
 
+  parameters:
+    ClassId:
+      in: path
+      name: classId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CourseId:
+      in: path
+      name: courseId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StudentId:
+      in: path
+      name: studentId
+      required: true
+      schema:
+        type: string
+        format: uuid
+
   schemas:
+    Role:
+      type: string
+      enum: [MANAGER, TEACHER, STUDENT]
+
+    InstitutionType:
+      type: string
+      enum: [COURSES, PRIMARY_SCHOOL, MIDDLE_SCHOOL, HIGH_SCHOOL, UNIVERSITY]
+
+    ExamType:
+      type: string
+      enum: [MIDTERM, FINAL, MAKEUP, PERFORMANCE, WRITTEN_1, WRITTEN_2, LAB]
+
+    AttendanceStatus:
+      type: string
+      enum: [PRESENT, ABSENT, LATE]
+
+    ReportStatus:
+      type: string
+      enum: [PROVISIONAL, PASSED, FAILED]
+
     LoginRequest:
       type: object
       required: [username, password]
       properties:
         username: { type: string, example: "teacher_ahmet" }
         password: { type: string, format: password }
-        
+
     AuthToken:
       type: object
       required: [token, role]
@@ -147,42 +595,224 @@ components:
         token: { type: string, example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." }
         tokenType: { type: string, enum: [Bearer], example: "Bearer" }
         expiresIn: { type: integer, description: "Token lifetime in seconds", example: 3600 }
-        role: { type: string, enum: [MANAGER, TEACHER, STUDENT] }
-        
+        role: { $ref: '#/components/schemas/Role' }
+
+    User:
+      type: object
+      required: [id, username, fullName, role, isActive]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string, example: "teacher_ahmet" }
+        fullName: { type: string, example: "Ahmet Yilmaz" }
+        role: { $ref: '#/components/schemas/Role' }
+        isActive: { type: boolean, example: true }
+
+    NewUser:
+      type: object
+      required: [username, password, fullName, role]
+      properties:
+        username: { type: string, minLength: 3, example: "teacher_ahmet" }
+        password: { type: string, format: password, minLength: 8 }
+        fullName: { type: string, example: "Ahmet Yilmaz" }
+        role: { $ref: '#/components/schemas/Role' }
+
+    InstitutionPreset:
+      type: object
+      required: [id, institutionType, academicTerm, passingScore]
+      properties:
+        id: { type: string, format: uuid }
+        institutionType: { $ref: '#/components/schemas/InstitutionType' }
+        academicTerm: { type: string, example: "2026-2027 Fall" }
+        passingScore: { type: number, format: float, example: 50 }
+        absenceThreshold: { type: integer, example: 10 }
+
+    UpdateInstitutionPreset:
+      type: object
+      required: [institutionType, academicTerm, passingScore]
+      properties:
+        institutionType: { $ref: '#/components/schemas/InstitutionType' }
+        academicTerm: { type: string, example: "2026-2027 Fall" }
+        passingScore: { type: number, format: float, minimum: 0, maximum: 100, example: 50 }
+        absenceThreshold: { type: integer, minimum: 0, example: 10 }
+
     ClassRoom:
       type: object
       required: [id, name, capacity, enrolled]
       properties:
-        id: { type: string, example: "CLS-101" }
+        id: { type: string, format: uuid }
         name: { type: string, example: "Mathematics Group 1" }
-        capacity: { type: integer, example: 20 }
-        enrolled: { type: integer, example: 15 }
-        
+        capacity: { type: integer, minimum: 1, example: 20 }
+        enrolled: { type: integer, minimum: 0, example: 15 }
+        remainingCapacity: { type: integer, minimum: 0, example: 5 }
+        presetId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+
+    NewClass:
+      type: object
+      required: [name, capacity]
+      properties:
+        name: { type: string, example: "Mathematics Group 1" }
+        capacity: { type: integer, minimum: 1, example: 20 }
+        presetId: { type: string, format: uuid }
+
+    Course:
+      type: object
+      required: [id, classroomId, name]
+      properties:
+        id: { type: string, format: uuid }
+        classroomId: { type: string, format: uuid }
+        name: { type: string, example: "Mathematics" }
+        code: { type: string, example: "MATH-101" }
+        teachers:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseTeacher'
+
+    NewCourse:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, example: "Mathematics" }
+        code: { type: string, example: "MATH-101" }
+
+    CourseTeacher:
+      type: object
+      required: [courseId, teacherId]
+      properties:
+        courseId: { type: string, format: uuid }
+        teacherId: { type: string, format: uuid }
+        assignedAt: { type: string, format: date-time }
+
+    AssignTeacher:
+      type: object
+      required: [courseId, teacherId]
+      properties:
+        courseId: { type: string, format: uuid }
+        teacherId: { type: string, format: uuid }
+
+    ClassDetail:
+      allOf:
+        - $ref: '#/components/schemas/ClassRoom'
+        - type: object
+          properties:
+            courses:
+              type: array
+              items:
+                $ref: '#/components/schemas/Course'
+            enrollments:
+              type: array
+              items:
+                $ref: '#/components/schemas/Enrollment'
+
+    Enrollment:
+      type: object
+      required: [id, studentId, classroomId]
+      properties:
+        id: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        classroomId: { type: string, format: uuid }
+        enrolledAt: { type: string, format: date-time }
+
+    EnrollStudent:
+      type: object
+      required: [studentId]
+      properties:
+        studentId: { type: string, format: uuid }
+
+    ExamConfig:
+      type: object
+      required: [examType, weightPercentage]
+      properties:
+        id: { type: string, format: uuid }
+        examType: { $ref: '#/components/schemas/ExamType' }
+        weightPercentage: { type: number, format: float, minimum: 0, maximum: 100, example: 40 }
+
+    ExamConfigList:
+      type: array
+      items:
+        $ref: '#/components/schemas/ExamConfig'
+
+    UpdateExamConfig:
+      type: object
+      required: [weights]
+      properties:
+        weights:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/ExamConfig'
+
+    NewAttendanceRecord:
+      type: object
+      required: [studentId, status]
+      properties:
+        studentId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/AttendanceStatus' }
+
+    NewAttendance:
+      type: object
+      required: [date, records]
+      properties:
+        date: { type: string, format: date, example: "2026-12-11" }
+        records:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/NewAttendanceRecord'
+
+    AttendanceRecord:
+      type: object
+      required: [id, studentId, date, status]
+      properties:
+        id: { type: string, format: uuid }
+        studentId: { type: string, format: uuid }
+        date: { type: string, format: date }
+        status: { $ref: '#/components/schemas/AttendanceStatus' }
+
+    StudentAttendance:
+      type: object
+      required: [studentId, records, totalAbsent, totalLate]
+      properties:
+        studentId: { type: string, format: uuid }
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceRecord'
+        totalAbsent: { type: integer, minimum: 0 }
+        totalLate: { type: integer, minimum: 0 }
+
     NewGrade:
       type: object
-      required: [examType, score, weight]
+      required: [courseId, examType, score]
       properties:
-        examType: 
-          type: string
-          enum: [MIDTERM, FINAL, MAKEUP]
-        score: 
-          type: integer
-          minimum: 0
-          maximum: 100
-          example: 85
-        weight: 
-          type: integer
-          description: "Percentage weight of the grade on the overall average (e.g., 40)"
-          example: 40
-          
+        courseId: { type: string, format: uuid }
+        examType: { $ref: '#/components/schemas/ExamType' }
+        score: { type: number, format: float, minimum: 0, maximum: 100, example: 85 }
+        isMakeUp: { type: boolean, default: false }
+
+    CourseReportCard:
+      type: object
+      required: [courseId, courseName, status]
+      properties:
+        courseId: { type: string, format: uuid }
+        courseName: { type: string, example: "Mathematics" }
+        weightedAverage: { type: number, format: float, example: 65.5 }
+        totalWeight: { type: number, format: float, example: 100 }
+        status: { $ref: '#/components/schemas/ReportStatus' }
+
     ReportCard:
       type: object
-      required: [studentId, finalAverage, isPassed]
+      required: [studentId, status, courses]
       properties:
-        studentId: { type: string, example: "STU-9942" }
+        studentId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ReportStatus' }
         finalAverage: { type: number, format: float, example: 65.5 }
-        isPassed: { type: boolean, example: true }
-        
+        generatedAt: { type: string, format: date-time }
+        courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/CourseReportCard'
+
     Problem:
       type: object
       required: [title, status, code]
@@ -191,10 +821,10 @@ components:
         status: { type: integer }
         code: { type: string, example: "INVALID_GRADE_VALUE" }
         detail: { type: string }
-        
+
   responses:
     BadRequest:
-      description: Invalid request (e.g., Grade out of range)
+      description: Invalid request (e.g., grade out of range or invalid capacity)
       content:
         application/problem+json:
           schema:
@@ -209,6 +839,27 @@ components:
 
     Forbidden:
       description: Authenticated user is not allowed to access this resource
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    NotFound:
+      description: The requested resource was not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    Conflict:
+      description: Conflict such as a full classroom or a duplicate resource
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+    UnprocessableEntity:
+      description: Exam weights do not sum to 100, so a finalized report card cannot be produced
       content:
         application/problem+json:
           schema:

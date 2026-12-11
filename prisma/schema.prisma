@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  MANAGER
+  TEACHER
+  STUDENT
+}
+
+enum InstitutionType {
+  COURSES
+  PRIMARY_SCHOOL
+  MIDDLE_SCHOOL
+  HIGH_SCHOOL
+  UNIVERSITY
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+}
+
+enum ExamType {
+  MIDTERM
+  FINAL
+  MAKEUP
+  PERFORMANCE
+  WRITTEN_1
+  WRITTEN_2
+  LAB
+}
+
+enum ReportStatus {
+  PROVISIONAL
+  PASSED
+  FAILED
+}
+
+enum AvailabilityStatus {
+  AVAILABLE
+  PREFER_NOT
+  UNAVAILABLE
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  username     String   @unique
+  passwordHash String
+  fullName     String
+  role         Role
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  teacherCourses CourseTeacher[]
+  enrollments    Enrollment[]
+  availabilities TeacherAvailability[]
+}
+
+model InstitutionPreset {
+  id               String          @id @default(uuid()) @db.Uuid
+  institutionType  InstitutionType
+  academicTerm     String
+  passingScore     Float           @default(50)
+  absenceThreshold Int?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  classrooms Classroom[]
+}
+
+model Classroom {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  capacity  Int
+  presetId  String?  @db.Uuid
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  preset        InstitutionPreset? @relation(fields: [presetId], references: [id], onDelete: SetNull)
+  courses       Course[]
+  enrollments   Enrollment[]
+  scheduleSlots ScheduleSlot[]
+
+  @@unique([presetId, name])
+}
+
+model Course {
+  id          String   @id @default(uuid()) @db.Uuid
+  classroomId String   @db.Uuid
+  name        String
+  code        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  classroom     Classroom       @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  teachers      CourseTeacher[]
+  examConfigs   ExamConfig[]
+  reportCards   ReportCard[]
+  scheduleSlots ScheduleSlot[]
+
+  @@unique([classroomId, name])
+}
+
+model CourseTeacher {
+  courseId   String   @db.Uuid
+  teacherId  String   @db.Uuid
+  assignedAt DateTime @default(now())
+
+  course  Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  teacher User   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, teacherId])
+  @@index([teacherId])
+}
+
+model Enrollment {
+  id          String   @id @default(uuid()) @db.Uuid
+  studentId   String   @db.Uuid
+  classroomId String   @db.Uuid
+  enrolledAt  DateTime @default(now())
+
+  student     User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroom   Classroom    @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  attendance  Attendance[]
+  grades      Grade[]
+  reportCards ReportCard[]
+
+  @@unique([studentId, classroomId])
+  @@index([classroomId])
+}
+
+model Attendance {
+  id           String           @id @default(uuid()) @db.Uuid
+  enrollmentId String           @db.Uuid
+  date         DateTime         @db.Date
+  status       AttendanceStatus
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, date])
+}
+
+model ExamConfig {
+  id               String   @id @default(uuid()) @db.Uuid
+  courseId         String   @db.Uuid
+  examType         ExamType
+  weightPercentage Float
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  course Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  grades Grade[]
+
+  @@unique([courseId, examType])
+}
+
+model Grade {
+  id           String   @id @default(uuid()) @db.Uuid
+  enrollmentId String   @db.Uuid
+  examConfigId String   @db.Uuid
+  score        Float
+  isMakeUp     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  examConfig ExamConfig @relation(fields: [examConfigId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, examConfigId, isMakeUp])
+}
+
+model ReportCard {
+  id              String       @id @default(uuid()) @db.Uuid
+  enrollmentId    String       @db.Uuid
+  courseId        String       @db.Uuid
+  weightedAverage Float?
+  status          ReportStatus @default(PROVISIONAL)
+  generatedAt     DateTime     @default(now())
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  course     Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, courseId])
+}
+
+model TeacherAvailability {
+  id        String             @id @default(uuid()) @db.Uuid
+  teacherId String             @db.Uuid
+  dayOfWeek DayOfWeek
+  startTime String
+  endTime   String
+  status    AvailabilityStatus @default(AVAILABLE)
+
+  teacher User @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherId, dayOfWeek, startTime])
+  @@index([teacherId])
+}
+
+model ScheduleSlot {
+  id               String    @id @default(uuid()) @db.Uuid
+  classroomId      String    @db.Uuid
+  courseId         String?   @db.Uuid
+  dayOfWeek        DayOfWeek
+  startTime        String
+  endTime          String
+  isPinned         Boolean   @default(false)
+  isManualOverride Boolean   @default(false)
+
+  classroom Classroom @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  course    Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([classroomId, dayOfWeek])
+}
