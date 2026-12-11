@@ -6,7 +6,7 @@ const prismaMock = vi.hoisted(() => ({
   classroom: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
   institutionPreset: { findUnique: vi.fn() },
   course: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
-  courseTeacher: { create: vi.fn() },
+  courseTeacher: { create: vi.fn(), findFirst: vi.fn() },
   enrollment: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn() },
   user: { findFirst: vi.fn() },
   $queryRaw: vi.fn(),
@@ -16,6 +16,8 @@ const prismaMock = vi.hoisted(() => ({
 vi.mock("../src/lib/prisma", () => ({ prisma: prismaMock }));
 
 import { createApp } from "../src/app";
+
+const classId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 function tokenFor(role: "MANAGER" | "TEACHER" | "STUDENT"): string {
   return jwt.sign({ userId: "u1", username: "user", role }, "test-secret");
@@ -71,6 +73,16 @@ describe("classes routes", () => {
     expect(prismaMock.classroom.create).not.toHaveBeenCalled();
   });
 
+  it("rejects a boolean capacity with 400", async () => {
+    const response = await request(createApp())
+      .post("/classes")
+      .set("Authorization", `Bearer ${tokenFor("MANAGER")}`)
+      .send({ name: "Math", capacity: true });
+
+    expect(response.status).toBe(400);
+    expect(prismaMock.classroom.create).not.toHaveBeenCalled();
+  });
+
   it("lists classes for an authenticated teacher", async () => {
     prismaMock.classroom.findMany.mockResolvedValue([
       {
@@ -89,5 +101,60 @@ describe("classes routes", () => {
 
     expect(response.status).toBe(200);
     expect(response.body[0].remainingCapacity).toBe(6);
+  });
+
+  it("returns 403 when a teacher opens a class they are not assigned to", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.courseTeacher.findFirst.mockResolvedValue(null);
+
+    const response = await request(createApp())
+      .get(`/classes/${classId}`)
+      .set("Authorization", `Bearer ${tokenFor("TEACHER")}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns 403 when a student opens a class they are not enrolled in", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.enrollment.findUnique.mockResolvedValue(null);
+
+    const response = await request(createApp())
+      .get(`/classes/${classId}`)
+      .set("Authorization", `Bearer ${tokenFor("STUDENT")}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns 403 when a teacher lists courses of a class they are not assigned to", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.courseTeacher.findFirst.mockResolvedValue(null);
+
+    const response = await request(createApp())
+      .get(`/classes/${classId}/courses`)
+      .set("Authorization", `Bearer ${tokenFor("TEACHER")}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns the class to a manager", async () => {
+    prismaMock.classroom.findUnique
+      .mockResolvedValueOnce({ id: classId })
+      .mockResolvedValueOnce({
+        id: classId,
+        name: "Math",
+        capacity: 10,
+        presetId: null,
+        createdAt: new Date(),
+        _count: { enrollments: 0 },
+        courses: [],
+        enrollments: []
+      });
+
+    const response = await request(createApp())
+      .get(`/classes/${classId}`)
+      .set("Authorization", `Bearer ${tokenFor("MANAGER")}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ id: classId, name: "Math" });
   });
 });

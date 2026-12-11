@@ -5,6 +5,7 @@ import {
   createClass,
   createCourse,
   enrollStudent,
+  getClassDetail,
   listClasses
 } from "../../src/modules/classes/classes.service";
 
@@ -23,9 +24,14 @@ async function clearDomainData(): Promise<void> {
 }
 
 describe.runIf(runIntegration)("US-02 classes integration", () => {
+  let managerId: string;
   let teacherId: string;
   let studentAId: string;
   let studentBId: string;
+
+  const manager = () => ({ id: managerId, username: "manager_it", role: "MANAGER" as const });
+  const teacher = () => ({ id: teacherId, username: "teacher_it", role: "TEACHER" as const });
+  const studentA = () => ({ id: studentAId, username: "student_a_it", role: "STUDENT" as const });
 
   beforeAll(async () => {
     await prisma.grade.deleteMany();
@@ -39,19 +45,23 @@ describe.runIf(runIntegration)("US-02 classes integration", () => {
     await prisma.classroom.deleteMany();
     await prisma.user.deleteMany();
 
-    const teacher = await prisma.user.create({
+    const managerUser = await prisma.user.create({
+      data: { username: "manager_it", passwordHash: "x", fullName: "Manager IT", role: "MANAGER" }
+    });
+    const teacherUser = await prisma.user.create({
       data: { username: "teacher_it", passwordHash: "x", fullName: "Teacher IT", role: "TEACHER" }
     });
-    const studentA = await prisma.user.create({
+    const studentOne = await prisma.user.create({
       data: { username: "student_a_it", passwordHash: "x", fullName: "Student A", role: "STUDENT" }
     });
-    const studentB = await prisma.user.create({
+    const studentTwo = await prisma.user.create({
       data: { username: "student_b_it", passwordHash: "x", fullName: "Student B", role: "STUDENT" }
     });
 
-    teacherId = teacher.id;
-    studentAId = studentA.id;
-    studentBId = studentB.id;
+    managerId = managerUser.id;
+    teacherId = teacherUser.id;
+    studentAId = studentOne.id;
+    studentBId = studentTwo.id;
   });
 
   afterAll(async () => {
@@ -66,7 +76,7 @@ describe.runIf(runIntegration)("US-02 classes integration", () => {
     const created = await createClass({ name: "Math A", capacity: 2 });
     expect(created.remainingCapacity).toBe(2);
 
-    const classes = await listClasses();
+    const classes = await listClasses(manager());
     const found = classes.find((item) => item.id === created.id);
     expect(found).toMatchObject({ capacity: 2, enrolled: 0, remainingCapacity: 2 });
   });
@@ -112,5 +122,34 @@ describe.runIf(runIntegration)("US-02 classes integration", () => {
     await expect(
       assignTeacher(created.id, { courseId: course.id, teacherId: studentAId })
     ).rejects.toMatchObject({ status: 400, code: "INVALID_TEACHER" });
+  });
+
+  it("scopes class reads by teacher assignment and student enrollment", async () => {
+    const created = await createClass({ name: "Math E", capacity: 5 });
+
+    await expect(getClassDetail(teacher(), created.id)).rejects.toMatchObject({ status: 403 });
+    await expect(getClassDetail(studentA(), created.id)).rejects.toMatchObject({ status: 403 });
+
+    const course = await createCourse(created.id, { name: "Algebra" });
+    await assignTeacher(created.id, { courseId: course.id, teacherId });
+    await expect(getClassDetail(teacher(), created.id)).resolves.toMatchObject({ id: created.id });
+
+    await enrollStudent(created.id, studentAId);
+    await expect(getClassDetail(studentA(), created.id)).resolves.toMatchObject({ id: created.id });
+
+    const teacherClasses = await listClasses(teacher());
+    expect(teacherClasses.map((item) => item.id)).toContain(created.id);
+
+    const studentClasses = await listClasses(studentA());
+    expect(studentClasses.map((item) => item.id)).toContain(created.id);
+  });
+
+  it("rejects a duplicate class name even without a preset", async () => {
+    await createClass({ name: "Duplicate", capacity: 5 });
+
+    await expect(createClass({ name: "Duplicate", capacity: 5 })).rejects.toMatchObject({
+      status: 409,
+      code: "CLASS_EXISTS"
+    });
   });
 });

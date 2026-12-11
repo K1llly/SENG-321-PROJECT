@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error";
+import type { AuthUser } from "../../types/auth";
 import type { AssignTeacherInput, CreateClassInput, CreateCourseInput } from "./classes.schema";
 
 interface ClassRoomWithCount {
@@ -10,6 +11,14 @@ interface ClassRoomWithCount {
   presetId: string | null;
   createdAt: Date;
   _count: { enrollments: number };
+}
+
+interface CourseRow {
+  id: string;
+  classroomId: string;
+  name: string;
+  code: string | null;
+  teachers?: unknown[];
 }
 
 export function toClassRoom(classroom: ClassRoomWithCount) {
@@ -25,8 +34,61 @@ export function toClassRoom(classroom: ClassRoomWithCount) {
   };
 }
 
+export function toCourse(course: CourseRow) {
+  return {
+    id: course.id,
+    classroomId: course.classroomId,
+    name: course.name,
+    ...(course.code ? { code: course.code } : {}),
+    ...(course.teachers ? { teachers: course.teachers } : {})
+  };
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+function visibilityWhere(user: AuthUser): Prisma.ClassroomWhereInput {
+  if (user.role === "MANAGER") {
+    return {};
+  }
+  if (user.role === "TEACHER") {
+    return { courses: { some: { teachers: { some: { teacherId: user.id } } } } };
+  }
+  return { enrollments: { some: { studentId: user.id } } };
+}
+
+async function assertClassAccess(user: AuthUser, classId: string): Promise<void> {
+  const classroom = await prisma.classroom.findUnique({
+    where: { id: classId },
+    select: { id: true }
+  });
+  if (!classroom) {
+    throw new HttpError(404, "Class not found", "CLASS_NOT_FOUND");
+  }
+
+  if (user.role === "MANAGER") {
+    return;
+  }
+
+  if (user.role === "TEACHER") {
+    const assignment = await prisma.courseTeacher.findFirst({
+      where: { teacherId: user.id, course: { classroomId: classId } },
+      select: { courseId: true }
+    });
+    if (!assignment) {
+      throw new HttpError(403, "You are not assigned to this class", "FORBIDDEN");
+    }
+    return;
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { studentId_classroomId: { studentId: user.id, classroomId: classId } },
+    select: { id: true }
+  });
+  if (!enrollment) {
+    throw new HttpError(403, "You are not enrolled in this class", "FORBIDDEN");
+  }
 }
 
 export async function createClass(input: CreateClassInput) {
@@ -66,15 +128,18 @@ export async function createClass(input: CreateClassInput) {
   }
 }
 
-export async function listClasses() {
+export async function listClasses(user: AuthUser) {
   const classes = await prisma.classroom.findMany({
+    where: visibilityWhere(user),
     orderBy: { createdAt: "asc" },
     include: { _count: { select: { enrollments: true } } }
   });
   return classes.map(toClassRoom);
 }
 
-export async function getClassDetail(classId: string) {
+export async function getClassDetail(user: AuthUser, classId: string) {
+  await assertClassAccess(user, classId);
+
   const classroom = await prisma.classroom.findUnique({
     where: { id: classId },
     include: {
@@ -88,10 +153,15 @@ export async function getClassDetail(classId: string) {
     throw new HttpError(404, "Class not found", "CLASS_NOT_FOUND");
   }
 
+  const enrollments =
+    user.role === "STUDENT"
+      ? classroom.enrollments.filter((enrollment) => enrollment.studentId === user.id)
+      : classroom.enrollments;
+
   return {
     ...toClassRoom(classroom),
-    courses: classroom.courses,
-    enrollments: classroom.enrollments
+    courses: classroom.courses.map(toCourse),
+    enrollments
   };
 }
 
@@ -105,13 +175,14 @@ export async function createCourse(classId: string, input: CreateCourseInput) {
   }
 
   try {
-    return await prisma.course.create({
+    const created = await prisma.course.create({
       data: {
         classroomId: classId,
         name: input.name,
         code: input.code ?? null
       }
     });
+    return toCourse(created);
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new HttpError(409, "A course with this name already exists in the class", "COURSE_EXISTS");
@@ -120,20 +191,15 @@ export async function createCourse(classId: string, input: CreateCourseInput) {
   }
 }
 
-export async function listCourses(classId: string) {
-  const classroom = await prisma.classroom.findUnique({
-    where: { id: classId },
-    select: { id: true }
-  });
-  if (!classroom) {
-    throw new HttpError(404, "Class not found", "CLASS_NOT_FOUND");
-  }
+export async function listCourses(user: AuthUser, classId: string) {
+  await assertClassAccess(user, classId);
 
-  return prisma.course.findMany({
+  const courses = await prisma.course.findMany({
     where: { classroomId: classId },
     orderBy: { createdAt: "asc" },
     include: { teachers: true }
   });
+  return courses.map(toCourse);
 }
 
 export async function assignTeacher(classId: string, input: AssignTeacherInput) {

@@ -4,7 +4,7 @@ const prismaMock = vi.hoisted(() => ({
   classroom: { create: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
   institutionPreset: { findUnique: vi.fn() },
   course: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
-  courseTeacher: { create: vi.fn() },
+  courseTeacher: { create: vi.fn(), findFirst: vi.fn() },
   enrollment: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn() },
   user: { findFirst: vi.fn() },
   $queryRaw: vi.fn(),
@@ -18,9 +18,15 @@ import {
   createClass,
   createCourse,
   enrollStudent,
+  getClassDetail,
   listClasses,
+  listCourses,
   toClassRoom
 } from "../src/modules/classes/classes.service";
+
+const manager = { id: "22222222-2222-4222-8222-222222222222", username: "manager", role: "MANAGER" as const };
+const teacher = { id: "33333333-3333-4333-8333-333333333333", username: "teacher", role: "TEACHER" as const };
+const student = { id: "44444444-4444-4444-8444-444444444444", username: "student", role: "STUDENT" as const };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -172,12 +178,29 @@ describe("assignTeacher", () => {
 });
 
 describe("createCourse", () => {
+  const classId = "11111111-1111-4111-8111-111111111111";
+
   it("rejects a missing class", async () => {
     prismaMock.classroom.findUnique.mockResolvedValue(null);
 
-    await expect(
-      createCourse("11111111-1111-4111-8111-111111111111", { name: "Math" })
-    ).rejects.toMatchObject({ status: 404, code: "CLASS_NOT_FOUND" });
+    await expect(createCourse(classId, { name: "Math" })).rejects.toMatchObject({
+      status: 404,
+      code: "CLASS_NOT_FOUND"
+    });
+  });
+
+  it("omits the code when it is not provided", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.course.create.mockResolvedValue({
+      id: "co1",
+      classroomId: classId,
+      name: "Math",
+      code: null
+    });
+
+    const result = await createCourse(classId, { name: "Math" });
+
+    expect(result).not.toHaveProperty("code");
   });
 });
 
@@ -194,9 +217,109 @@ describe("listClasses", () => {
       }
     ]);
 
-    const result = await listClasses();
+    const result = await listClasses(manager);
 
     expect(result).toHaveLength(1);
     expect(result[0].remainingCapacity).toBe(6);
+  });
+
+  it("scopes the list to a teacher's assigned courses", async () => {
+    prismaMock.classroom.findMany.mockResolvedValue([]);
+
+    await listClasses(teacher);
+
+    expect(prismaMock.classroom.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { courses: { some: { teachers: { some: { teacherId: teacher.id } } } } }
+      })
+    );
+  });
+
+  it("scopes the list to a student's enrollments", async () => {
+    prismaMock.classroom.findMany.mockResolvedValue([]);
+
+    await listClasses(student);
+
+    expect(prismaMock.classroom.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { enrollments: { some: { studentId: student.id } } } })
+    );
+  });
+});
+
+describe("getClassDetail", () => {
+  const classId = "11111111-1111-4111-8111-111111111111";
+
+  it("rejects a teacher who is not assigned to the class", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.courseTeacher.findFirst.mockResolvedValue(null);
+
+    await expect(getClassDetail(teacher, classId)).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN"
+    });
+  });
+
+  it("rejects a student who is not enrolled", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.enrollment.findUnique.mockResolvedValue(null);
+
+    await expect(getClassDetail(student, classId)).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN"
+    });
+  });
+
+  it("returns the class to a manager", async () => {
+    prismaMock.classroom.findUnique
+      .mockResolvedValueOnce({ id: classId })
+      .mockResolvedValueOnce({
+        id: classId,
+        name: "Math",
+        capacity: 10,
+        presetId: null,
+        createdAt: new Date(),
+        _count: { enrollments: 1 },
+        courses: [{ id: "co1", classroomId: classId, name: "Algebra", code: null, teachers: [] }],
+        enrollments: [{ studentId: student.id }]
+      });
+
+    const result = await getClassDetail(manager, classId);
+
+    expect(result).toMatchObject({ id: classId, name: "Math" });
+  });
+
+  it("hides other students' enrollments from a student", async () => {
+    prismaMock.classroom.findUnique
+      .mockResolvedValueOnce({ id: classId })
+      .mockResolvedValueOnce({
+        id: classId,
+        name: "Math",
+        capacity: 10,
+        presetId: null,
+        createdAt: new Date(),
+        _count: { enrollments: 2 },
+        courses: [],
+        enrollments: [{ studentId: student.id }, { studentId: "other-student" }]
+      });
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+
+    const result = await getClassDetail(student, classId);
+
+    expect(result.enrollments).toHaveLength(1);
+    expect(result.enrollments[0]).toMatchObject({ studentId: student.id });
+  });
+});
+
+describe("listCourses", () => {
+  const classId = "11111111-1111-4111-8111-111111111111";
+
+  it("rejects a teacher who is not assigned to the class", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.courseTeacher.findFirst.mockResolvedValue(null);
+
+    await expect(listCourses(teacher, classId)).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN"
+    });
   });
 });

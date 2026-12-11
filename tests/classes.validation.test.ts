@@ -21,6 +21,18 @@ describe("createClassSchema", () => {
   it("rejects an empty name", () => {
     expect(createClassSchema.safeParse({ name: "   ", capacity: 10 }).success).toBe(false);
   });
+
+  it("rejects a boolean capacity", () => {
+    expect(createClassSchema.safeParse({ name: "Math", capacity: true }).success).toBe(false);
+  });
+
+  it("rejects a capacity above the upper bound", () => {
+    expect(createClassSchema.safeParse({ name: "Math", capacity: 2147483648 }).success).toBe(false);
+  });
+
+  it("rejects a numeric string capacity", () => {
+    expect(createClassSchema.safeParse({ name: "Math", capacity: "20" }).success).toBe(false);
+  });
 });
 
 describe("enrollStudentSchema", () => {

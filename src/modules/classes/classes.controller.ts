@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { HttpError } from "../../middleware/error";
+import { getAuthUser } from "../../types/auth";
 import {
   assignTeacherSchema,
   classIdSchema,
@@ -26,8 +27,8 @@ function parseOrThrow<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer
   return result.data;
 }
 
-export async function listClassesHandler(_req: Request, res: Response): Promise<void> {
-  res.status(200).json(await listClasses());
+export async function listClassesHandler(req: Request, res: Response): Promise<void> {
+  res.status(200).json(await listClasses(getAuthUser(req)));
 }
 
 export async function createClassHandler(req: Request, res: Response): Promise<void> {
@@ -37,7 +38,7 @@ export async function createClassHandler(req: Request, res: Response): Promise<v
 
 export async function getClassHandler(req: Request, res: Response): Promise<void> {
   const classId = parseOrThrow(classIdSchema, req.params.classId);
-  res.status(200).json(await getClassDetail(classId));
+  res.status(200).json(await getClassDetail(getAuthUser(req), classId));
 }
 
 export async function enrollStudentHandler(req: Request, res: Response): Promise<void> {
@@ -48,7 +49,7 @@ export async function enrollStudentHandler(req: Request, res: Response): Promise
 
 export async function listCoursesHandler(req: Request, res: Response): Promise<void> {
   const classId = parseOrThrow(classIdSchema, req.params.classId);
-  res.status(200).json(await listCourses(classId));
+  res.status(200).json(await listCourses(getAuthUser(req), classId));
 }
 
 export async function createCourseHandler(req: Request, res: Response): Promise<void> {
