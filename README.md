@@ -11,13 +11,15 @@
 
 Sprint 3 delivers the first working version of the product: an API-first MVP built with **TypeScript + Express + Prisma + PostgreSQL** and tested with **Vitest**. The full contract lives in [`api/seng321-project.yaml`](api/seng321-project.yaml) and the architect decisions are recorded in [`docs/Sprint-3/Implementation_Notes.md`](docs/Sprint-3/Implementation_Notes.md).
 
-### MVP modules
-- **Auth & RBAC:** JWT bearer authentication and role-based authorization (`MANAGER`, `TEACHER`, `STUDENT`).
-- **Classes & capacity (US-02):** classes with a maximum capacity, courses, teacher assignment and student enrollment with an atomic capacity check (`409` when full).
-- **Attendance (FR-ATT):** daily `PRESENT` / `ABSENT` / `LATE` records per class and date.
-- **Grading & report card (US-03, US-04):** teacher-owned exam weights that must sum to `100`, grade entry in `0..100`, weighted averages with a make-up override and per-course report cards (`PROVISIONAL` / `PASSED` / `FAILED`).
-- **Setup wizard core (US-06):** institution preset (type, term, passing score, absence threshold).
-- **Scheduling preparation (US-05):** `TeacherAvailability` and `ScheduleSlot` data model.
+### MVP modules and status
+- **Classes & capacity (US-02) — implemented:** classes with a maximum capacity, courses, teacher assignment and student enrollment with an atomic capacity check (`409` when full).
+- **Grading & report card (US-03, US-04) — implemented:** teacher-owned exam weights that must sum to `100`, grade entry in `0..100`, weighted averages with a make-up override and per-course report cards (`PROVISIONAL` / `PASSED` / `FAILED`).
+- **Auth & RBAC — in progress (SCRUM-24):** the JWT authentication and role-based authorization middleware is in place; `POST /auth/login`, `GET /auth/me` and the `/users` endpoints are planned until SCRUM-24 merges.
+- **Attendance (FR-ATT) — planned (SCRUM-26):** daily `PRESENT` / `ABSENT` / `LATE` records per class and date.
+- **Setup wizard core (US-06) — planned (SCRUM-28):** institution preset (type, term, passing score, absence threshold).
+- **Scheduling preparation (US-05) — data model only:** `TeacherAvailability` and `ScheduleSlot` tables.
+
+> Only the `/classes`, `/courses` and `/students` routers are mounted today. The `/auth/*`, `/users`, `/setup/preset` and attendance endpoints return `404` until SCRUM-24, SCRUM-26 and SCRUM-28 merge.
 
 ### Run locally
 ```bash
@@ -39,9 +41,15 @@ npm run typecheck
 npm test                        # unit + route tests (integration tests are skipped without a database)
 npm run test:coverage
 
-# integration tests against a real PostgreSQL:
-# Windows (PowerShell):  $env:RUN_INTEGRATION="1"; npm test
-# macOS/Linux:           RUN_INTEGRATION=1 npm test
+# Integration tests use a dedicated test database (never the dev database).
+# The database name must contain "test" (e.g. ems_test).
+# 1) create the test database and apply migrations to it:
+#    Windows (PowerShell):
+#      $env:DATABASE_URL="postgresql://ems:ems@localhost:5432/ems_test?schema=public"; npx prisma migrate deploy
+#      $env:RUN_INTEGRATION="1"; npm test
+#    macOS/Linux:
+#      DATABASE_URL="postgresql://ems:ems@localhost:5432/ems_test?schema=public" npx prisma migrate deploy
+#      RUN_INTEGRATION=1 npm test
 ```
 
 ### Scripts

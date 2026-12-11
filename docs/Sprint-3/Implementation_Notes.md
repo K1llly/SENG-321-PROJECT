@@ -36,13 +36,17 @@ the end of Sprint 2.
 
 ## 3. Module overview
 
-| Module | Responsibilities | Key endpoints |
-| :--- | :--- | :--- |
-| **Auth & RBAC** | Verify JWT bearer tokens, attach the user identity/role, enforce `MANAGER` / `TEACHER` / `STUDENT` access. | `POST /auth/login`, `GET /auth/me`, `GET/POST /users` |
-| **Setup** | Persist the institution preset (type, term, passing score, absence threshold). | `GET/PUT /setup/preset` |
-| **Classes & capacity** | Create classes, courses and teacher assignments; enroll students with an atomic capacity check. | `GET/POST /classes`, `GET /classes/{classId}`, `GET/POST /classes/{classId}/courses`, `POST /classes/{classId}/teachers`, `POST /classes/{classId}/enrollments` |
-| **Attendance** | Record daily attendance and expose a student's absence totals. | `POST /classes/{classId}/attendance`, `GET /students/{studentId}/attendance` |
-| **Grading & report card** | Configure exam weights, enter grades, compute weighted averages with make-up override. | `GET/PUT /courses/{courseId}/exam-config`, `POST /students/{studentId}/grades`, `GET /students/{studentId}/report-card` |
+| Module | Status | Responsibilities | Key endpoints |
+| :--- | :--- | :--- | :--- |
+| **Classes & capacity** | Implemented | Create classes, courses and teacher assignments; enroll students with an atomic capacity check. | `GET/POST /classes`, `GET /classes/{classId}`, `GET/POST /classes/{classId}/courses`, `POST /classes/{classId}/teachers`, `POST /classes/{classId}/enrollments` |
+| **Grading & report card** | Implemented | Configure exam weights, enter grades, compute weighted averages with make-up override. | `GET/PUT /courses/{courseId}/exam-config`, `POST /students/{studentId}/grades`, `GET /students/{studentId}/report-card` |
+| **Auth & RBAC** | In progress (SCRUM-24) | JWT/RBAC middleware is in place; the login, profile and user-management endpoints are planned. | `POST /auth/login`, `GET /auth/me`, `GET/POST /users` |
+| **Setup** | Planned (SCRUM-28) | Persist the institution preset (type, term, passing score, absence threshold). | `GET/PUT /setup/preset` |
+| **Attendance** | Planned (SCRUM-26) | Record daily attendance and expose a student's absence totals. | `POST /classes/{classId}/attendance`, `GET /students/{studentId}/attendance` |
+
+Only the `/classes`, `/courses` and `/students` routers are mounted in `src/app.ts` today; the
+planned `/auth/*`, `/users`, `/setup/preset` and attendance endpoints return `404` until SCRUM-24,
+SCRUM-26 and SCRUM-28 merge.
 
 Modules follow the same internal layout: `<module>.schema.ts` (Zod validation), `.service.ts`
 (domain logic and Prisma access), `.controller.ts` (HTTP mapping) and `.routes.ts` (Express router
@@ -92,6 +96,14 @@ used for the make-up override.
 4. **Make-up override:** a make-up score replaces the regular final score during weighted-average
    calculation.
 5. **Report card visibility:** a `STUDENT` may only read their own report card (`403` otherwise).
+6. **Class and course visibility:** a `MANAGER` sees all classes; a `TEACHER` only the classes and
+   courses they are assigned to; a `STUDENT` only the classes they are enrolled in. `GET
+   /classes/{classId}`, the course list and the exam configuration return `403` for an unassigned
+   teacher or a non-enrolled student, and a student's class detail hides other enrollments.
+7. **Make-up entry:** a make-up is entered with `isMakeUp: true` on the `FINAL` exam only; `MAKEUP`
+   is not a weighted exam type and is rejected otherwise (`400`).
+8. **Per-class pass threshold:** the passing score is resolved from the class's own institution
+   preset, and the weighted average is rounded to two decimals before the comparison.
 
 ---
 
@@ -99,8 +111,9 @@ used for the make-up override.
 
 - **Unit / route tests:** validation schemas, service logic with a mocked Prisma client, and route
   + auth behaviour with `supertest`.
-- **Integration tests:** run against a real PostgreSQL instance and are gated by `RUN_INTEGRATION=1`,
-  so the default `npm test` stays database-free and CI-friendly.
+- **Integration tests:** run against a dedicated `ems_test` PostgreSQL database (create it and apply
+  migrations to it with `prisma migrate deploy`) and are gated by `RUN_INTEGRATION=1`. The runner
+  refuses to start when the database name does not contain `test`, so the dev database is never wiped.
 - **Coverage:** `npm run test:coverage` writes an HTML/LCOV report to `coverage/`.
 
 See [`README.md`](../../README.md#sprint-3--working-mvp-api) for the exact run and test commands.
