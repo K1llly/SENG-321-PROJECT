@@ -1,6 +1,7 @@
 import cors from "cors";
 import express, { type Express } from "express";
 import classesRouter from "./modules/classes/classes.routes";
+import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 
 export function createApp(): Express {
@@ -14,6 +15,8 @@ export function createApp(): Express {
   });
 
   app.use("/classes", classesRouter);
+  app.use("/courses", coursesRouter);
+  app.use("/students", studentsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
