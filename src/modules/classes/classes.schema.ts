@@ -4,7 +4,7 @@ export const classIdSchema = z.string().uuid();
 
 export const createClassSchema = z.object({
   name: z.string().trim().min(1).max(120),
-  capacity: z.coerce.number().int().positive(),
+  capacity: z.number().int().min(1).max(100000),
   presetId: z.string().uuid().optional()
 });
 
