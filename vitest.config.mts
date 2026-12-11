@@ -2,6 +2,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 // Integration tests need a real Postgres, so they only run when RUN_INTEGRATION=1.
 // Leaving them out otherwise keeps the suite free of skipped tests (QM-03).
+// They share one database, so test files do not run in parallel (fileParallelism: false).
 const runIntegration = process.env.RUN_INTEGRATION === "1";
 
 export default defineConfig({
@@ -10,6 +11,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     exclude: [...configDefaults.exclude, ...(runIntegration ? [] : ["tests/integration/**"])],
     setupFiles: ["tests/setup.ts"],
+    fileParallelism: false,
     coverage: {
       provider: "v8",
       reporter: ["text", "html", "lcov", "json-summary"],

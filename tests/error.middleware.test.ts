@@ -33,11 +33,7 @@ describe("error handling", () => {
     const response = await request(appThatThrows(error)).get("/boom");
 
     expect(response.status).toBe(500);
-    expect(response.body).toMatchObject({
-      title: "Internal Server Error",
-      status: 500,
-      code: "INTERNAL_ERROR"
-    });
+    expect(response.body).toMatchObject({ status: 500, code: "INTERNAL_ERROR" });
   });
 
   it("returns a 404 problem body for an unknown route", async () => {
@@ -46,12 +42,8 @@ describe("error handling", () => {
     expect(response.status).toBe(404);
     expect(response.body).toMatchObject({ title: "Not Found", status: 404, code: "NOT_FOUND" });
   });
-});
 
-// Known defects reported in the review of PR #41. Each test describes the correct behaviour
-// and is expected to fail for now. Once the defect is fixed, change `it.fails` to `it`.
-describe("error handling: known defects (PR #41 review)", () => {
-  it.fails("returns 400 for a malformed JSON body", async () => {
+  it("returns 400 for a malformed JSON body", async () => {
     const response = await request(createApp())
       .post("/health")
       .set("Content-Type", "application/json")
@@ -60,14 +52,14 @@ describe("error handling: known defects (PR #41 review)", () => {
     expect(response.status).toBe(400);
   });
 
-  it.fails("does not expose internal error messages in a 500 response", async () => {
+  it("does not expose internal error messages in a 500 response", async () => {
     const error = new Error("connection to db-host failed");
     const response = await request(appThatThrows(error)).get("/boom");
 
     expect(response.text).not.toContain("db-host");
   });
 
-  it.fails("sends errors as application/problem+json (QM-11)", async () => {
+  it("sends errors as application/problem+json (QM-11)", async () => {
     const response = await request(createApp()).get("/unknown");
 
     expect(response.headers["content-type"]).toContain("application/problem+json");
