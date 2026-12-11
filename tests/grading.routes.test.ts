@@ -1,0 +1,149 @@
+import jwt from "jsonwebtoken";
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const prismaMock = vi.hoisted(() => ({
+  course: { findUnique: vi.fn() },
+  courseTeacher: { findUnique: vi.fn(), findMany: vi.fn() },
+  user: { findFirst: vi.fn() },
+  enrollment: { findUnique: vi.fn(), findMany: vi.fn() },
+  examConfig: {
+    findMany: vi.fn(),
+    findUnique: vi.fn(),
+    upsert: vi.fn(),
+    deleteMany: vi.fn()
+  },
+  grade: { findMany: vi.fn(), count: vi.fn(), upsert: vi.fn() },
+  institutionPreset: { findFirst: vi.fn(), findUnique: vi.fn() },
+  $transaction: vi.fn()
+}));
+
+vi.mock("../src/lib/prisma", () => ({ prisma: prismaMock }));
+
+import { createApp } from "../src/app";
+
+const courseId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const studentId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const otherStudentId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
+function tokenFor(userId: string, role: "MANAGER" | "TEACHER" | "STUDENT"): string {
+  return jwt.sign({ userId, username: "user", role }, "test-secret");
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  prismaMock.$transaction.mockImplementation((callback: (tx: typeof prismaMock) => unknown) =>
+    callback(prismaMock)
+  );
+});
+
+describe("grading routes", () => {
+  it("returns 401 without a token", async () => {
+    const response = await request(createApp()).get(`/students/${studentId}/report-card`);
+    expect(response.status).toBe(401);
+  });
+
+  it("returns 403 when a student configures exam weights", async () => {
+    const response = await request(createApp())
+      .put(`/courses/${courseId}/exam-config`)
+      .set("Authorization", `Bearer ${tokenFor("u1", "STUDENT")}`)
+      .send({ weights: [{ examType: "FINAL", weightPercentage: 100 }] });
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns 403 when a student posts a grade", async () => {
+    const response = await request(createApp())
+      .post(`/students/${studentId}/grades`)
+      .set("Authorization", `Bearer ${tokenFor("u1", "STUDENT")}`)
+      .send({ courseId, examType: "MIDTERM", score: 80 });
+
+    expect(response.status).toBe(403);
+  });
+
+  it("rejects a null score with 400", async () => {
+    const response = await request(createApp())
+      .post(`/students/${studentId}/grades`)
+      .set("Authorization", `Bearer ${tokenFor("t1", "TEACHER")}`)
+      .send({ courseId, examType: "FINAL", score: null });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects the MAKEUP exam type without the make-up flag", async () => {
+    const response = await request(createApp())
+      .post(`/students/${studentId}/grades`)
+      .set("Authorization", `Bearer ${tokenFor("t1", "TEACHER")}`)
+      .send({ courseId, examType: "MAKEUP", score: 90 });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("returns 403 when an unassigned teacher reads the exam config", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      id: courseId,
+      classroomId: "cls1",
+      classroom: { presetId: null }
+    });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+
+    const response = await request(createApp())
+      .get(`/courses/${courseId}/exam-config`)
+      .set("Authorization", `Bearer ${tokenFor("t1", "TEACHER")}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns 403 when a non-enrolled student reads the exam config", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      id: courseId,
+      classroomId: "cls1",
+      classroom: { presetId: null }
+    });
+    prismaMock.enrollment.findUnique.mockResolvedValue(null);
+
+    const response = await request(createApp())
+      .get(`/courses/${courseId}/exam-config`)
+      .set("Authorization", `Bearer ${tokenFor("s9", "STUDENT")}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("returns the exam config to a manager", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      id: courseId,
+      classroomId: "cls1",
+      classroom: { presetId: null }
+    });
+    prismaMock.examConfig.findMany.mockResolvedValue([
+      { id: "cfg-f", examType: "FINAL", weightPercentage: 100 }
+    ]);
+
+    const response = await request(createApp())
+      .get(`/courses/${courseId}/exam-config`)
+      .set("Authorization", `Bearer ${tokenFor("m1", "MANAGER")}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(1);
+  });
+
+  it("returns 403 when a student reads another student's report card", async () => {
+    const response = await request(createApp())
+      .get(`/students/${otherStudentId}/report-card`)
+      .set("Authorization", `Bearer ${tokenFor(studentId, "STUDENT")}`);
+
+    expect(response.status).toBe(403);
+  });
+
+  it("rejects exam weights that do not sum to 100", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({ id: courseId });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ courseId });
+
+    const response = await request(createApp())
+      .put(`/courses/${courseId}/exam-config`)
+      .set("Authorization", `Bearer ${tokenFor("t1", "TEACHER")}`)
+      .send({ weights: [{ examType: "FINAL", weightPercentage: 50 }] });
+
+    expect(response.status).toBe(422);
+  });
+});

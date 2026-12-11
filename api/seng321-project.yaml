@@ -406,6 +406,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
 
@@ -788,7 +790,10 @@ components:
         courseId: { type: string, format: uuid }
         examType: { $ref: '#/components/schemas/ExamType' }
         score: { type: number, format: float, minimum: 0, maximum: 100, example: 85 }
-        isMakeUp: { type: boolean, default: false }
+        isMakeUp:
+          type: boolean
+          default: false
+          description: When true, the score is a make-up for the FINAL exam; examType must be FINAL.
 
     CourseReportCard:
       type: object
