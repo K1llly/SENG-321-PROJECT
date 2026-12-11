@@ -1,9 +1,57 @@
 # Education Management System — SENG 321 (Team 23)
 ## Modular Student Information System (OBS) · API-First · Modular Monolith
 
-![Status](https://img.shields.io/badge/sprint-2-blue) ![License](https://img.shields.io/badge/license-MIT-green)
+![Status](https://img.shields.io/badge/sprint-3-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 **Repository:** https://github.com/K1llly/SENG-321-PROJECT · **Releases:** [sprint-1](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-1) · [sprint-2](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-2)
+
+---
+
+## Sprint 3 — Working MVP (API)
+
+Sprint 3 delivers the first working version of the product: an API-first MVP built with **TypeScript + Express + Prisma + PostgreSQL** and tested with **Vitest**. The full contract lives in [`api/seng321-project.yaml`](api/seng321-project.yaml) and the architect decisions are recorded in [`docs/Sprint-3/Implementation_Notes.md`](docs/Sprint-3/Implementation_Notes.md).
+
+### MVP modules
+- **Auth & RBAC:** JWT bearer authentication and role-based authorization (`MANAGER`, `TEACHER`, `STUDENT`).
+- **Classes & capacity (US-02):** classes with a maximum capacity, courses, teacher assignment and student enrollment with an atomic capacity check (`409` when full).
+- **Attendance (FR-ATT):** daily `PRESENT` / `ABSENT` / `LATE` records per class and date.
+- **Grading & report card (US-03, US-04):** teacher-owned exam weights that must sum to `100`, grade entry in `0..100`, weighted averages with a make-up override and per-course report cards (`PROVISIONAL` / `PASSED` / `FAILED`).
+- **Setup wizard core (US-06):** institution preset (type, term, passing score, absence threshold).
+- **Scheduling preparation (US-05):** `TeacherAvailability` and `ScheduleSlot` data model.
+
+### Run locally
+```bash
+# 1) copy the environment template and fill DATABASE_URL / JWT_SECRET
+copy .env.example .env          # Windows (use `cp` on macOS/Linux)
+
+# 2) install and prepare the database
+npm install
+npx prisma migrate deploy       # apply the schema to PostgreSQL
+
+# 3) start the API
+npm run dev                     # http://localhost:3000 (GET /health)
+```
+
+### Test
+```bash
+npm run lint
+npm run typecheck
+npm test                        # unit + route tests (integration tests are skipped without a database)
+npm run test:coverage
+
+# integration tests against a real PostgreSQL:
+# Windows (PowerShell):  $env:RUN_INTEGRATION="1"; npm test
+# macOS/Linux:           RUN_INTEGRATION=1 npm test
+```
+
+### Scripts
+| Script | Purpose |
+| :--- | :--- |
+| `npm run dev` | Start the API with hot reload (`tsx watch`) |
+| `npm run build` / `npm start` | Compile to `dist/` and run the compiled server |
+| `npm run lint` / `npm run typecheck` | ESLint and TypeScript checks |
+| `npm test` / `npm run test:coverage` | Vitest (unit, route, integration) and coverage |
+| `npm run prisma:migrate` / `npm run prisma:validate` | Prisma migrations and schema validation |
 
 ---
 
@@ -113,9 +161,13 @@ Sprint 2 adds **US-05** (hybrid auto-scheduling, [#21](https://github.com/K1llly
 ├── api/                  # OpenAPI 3.1 contract (API-first design)
 ├── docs/
 │   ├── Sprint-2/         # SRS, NFR, quality measures, UI/UX, architecture
+│   ├── Sprint-3/         # Sprint 3 implementation notes
 │   └── Sprint_1_Project_Foundation_Team23.pdf
-├── src/                  # Application source code (Sprint 3)
-├── tests/                # Automated tests (Sprint 3)
+├── prisma/               # Prisma schema and migrations
+├── src/                  # Express API (config, lib, middleware, modules, types)
+├── tests/                # Unit, route and integration tests
+├── package.json          # Scripts and dependencies
+├── tsconfig.json         # TypeScript configuration
 ├── CONTRIBUTIONS.md      # Per-member contribution log
 ├── LICENSE               # MIT License
 └── README.md
@@ -125,6 +177,7 @@ Sprint 2 adds **US-05** (hybrid auto-scheduling, [#21](https://github.com/K1llly
 
 * **Sprint 1 – Project Foundation:** [docs/Sprint_1_Project_Foundation_Team23.pdf](docs/Sprint_1_Project_Foundation_Team23.pdf)
 * **Sprint 2 – Requirements, UI/UX & Architecture:** see the [deliverables table](#sprint-2-deliverables-requirements-uiux--architecture) above (SRS, NFR, quality measures, Figma prototypes, C4/UML architecture).
+* **Sprint 3 – Working MVP:** implementation notes, run instructions and API contract — [`docs/Sprint-3/Implementation_Notes.md`](docs/Sprint-3/Implementation_Notes.md) · [`api/seng321-project.yaml`](api/seng321-project.yaml).
 
 ### License
 
