@@ -21,7 +21,7 @@ function parseOrThrow<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer
 
 export async function getExamConfigHandler(req: Request, res: Response): Promise<void> {
   const courseId = parseOrThrow(courseIdParamSchema, req.params.courseId);
-  res.status(200).json(await getExamConfig(courseId));
+  res.status(200).json(await getExamConfig(courseId, getAuthUser(req)));
 }
 
 export async function updateExamConfigHandler(req: Request, res: Response): Promise<void> {

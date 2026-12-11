@@ -15,7 +15,7 @@ export const studentIdParamSchema = z.string().uuid();
 
 export const examConfigItemSchema = z.object({
   examType,
-  weightPercentage: z.coerce.number().min(0).max(100)
+  weightPercentage: z.number().min(0).max(100)
 });
 
 export const updateExamConfigSchema = z.object({
@@ -25,7 +25,7 @@ export const updateExamConfigSchema = z.object({
 export const addGradeSchema = z.object({
   courseId: z.string().uuid(),
   examType,
-  score: z.coerce.number().min(0).max(100),
+  score: z.number().min(0).max(100),
   isMakeUp: z.boolean().optional()
 });
 

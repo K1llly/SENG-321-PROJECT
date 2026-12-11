@@ -10,7 +10,33 @@ interface CourseLike {
   name: string;
 }
 
+interface CourseReport {
+  courseId: string;
+  courseName: string;
+  weightedAverage?: number;
+  totalWeight: number;
+  status: ReportStatusValue;
+}
+
+interface ReportPair {
+  enrollmentId: string;
+  course: CourseLike;
+  presetId: string | null;
+}
+
+function roundToTwo(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 function assertWeightsSumTo100(weights: ExamConfigItem[]): void {
+  if (weights.some((weight) => weight.examType === "MAKEUP")) {
+    throw new HttpError(
+      400,
+      "MAKEUP is not a weighted exam type; enter a make-up with isMakeUp on the FINAL exam",
+      "MAKEUP_NOT_CONFIGURABLE"
+    );
+  }
+
   const uniqueTypes = new Set(weights.map((weight) => weight.examType));
   if (uniqueTypes.size !== weights.length) {
     throw new HttpError(400, "Duplicate exam types in the configuration", "DUPLICATE_EXAM_TYPE");
@@ -28,6 +54,29 @@ async function getActivePassingScore(): Promise<number> {
     select: { passingScore: true }
   });
   return preset?.passingScore ?? 50;
+}
+
+async function resolvePassingScore(
+  presetId: string | null,
+  fallback: number,
+  cache: Map<string, number>
+): Promise<number> {
+  if (!presetId) {
+    return fallback;
+  }
+
+  const cached = cache.get(presetId);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const preset = await prisma.institutionPreset.findUnique({
+    where: { id: presetId },
+    select: { passingScore: true }
+  });
+  const passingScore = preset?.passingScore ?? fallback;
+  cache.set(presetId, passingScore);
+  return passingScore;
 }
 
 async function assertTeacherAssigned(courseId: string, teacherId: string): Promise<void> {
@@ -48,14 +97,53 @@ async function assertTeacherAssigned(courseId: string, teacherId: string): Promi
   }
 }
 
-export async function getExamConfig(courseId: string) {
+async function loadCourse(courseId: string) {
   const course = await prisma.course.findUnique({
     where: { id: courseId },
-    select: { id: true }
+    select: {
+      id: true,
+      classroomId: true,
+      classroom: { select: { presetId: true } }
+    }
   });
   if (!course) {
     throw new HttpError(404, "Course not found", "COURSE_NOT_FOUND");
   }
+  return course;
+}
+
+async function assertCourseReadAccess(
+  courseId: string,
+  classroomId: string,
+  requester: AuthUser
+): Promise<void> {
+  if (requester.role === "MANAGER") {
+    return;
+  }
+
+  if (requester.role === "TEACHER") {
+    const assignment = await prisma.courseTeacher.findUnique({
+      where: { courseId_teacherId: { courseId, teacherId: requester.id } },
+      select: { courseId: true }
+    });
+    if (!assignment) {
+      throw new HttpError(403, "Teacher is not assigned to this course", "NOT_ASSIGNED");
+    }
+    return;
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { studentId_classroomId: { studentId: requester.id, classroomId } },
+    select: { id: true }
+  });
+  if (!enrollment) {
+    throw new HttpError(403, "Student is not enrolled in this course", "FORBIDDEN");
+  }
+}
+
+export async function getExamConfig(courseId: string, requester: AuthUser) {
+  const course = await loadCourse(courseId);
+  await assertCourseReadAccess(course.id, course.classroomId, requester);
 
   const configs = await prisma.examConfig.findMany({
     where: { courseId },
@@ -110,10 +198,26 @@ export async function updateExamConfig(
     }
   });
 
-  return getExamConfig(courseId);
+  return getExamConfig(courseId, requester);
 }
 
 export async function addGrade(studentId: string, input: AddGradeInput, requester: AuthUser) {
+  const isMakeUp = input.isMakeUp ?? false;
+  if (isMakeUp && input.examType !== "FINAL") {
+    throw new HttpError(
+      400,
+      "A make-up score must be entered against the FINAL exam",
+      "INVALID_MAKEUP_EXAM"
+    );
+  }
+  if (!isMakeUp && input.examType === "MAKEUP") {
+    throw new HttpError(
+      400,
+      "Enter a make-up score with isMakeUp=true on the FINAL exam",
+      "INVALID_MAKEUP_EXAM"
+    );
+  }
+
   await assertTeacherAssigned(input.courseId, requester.id);
 
   const student = await prisma.user.findFirst({
@@ -140,7 +244,7 @@ export async function addGrade(studentId: string, input: AddGradeInput, requeste
     throw new HttpError(404, "Student is not enrolled in this course", "NOT_ENROLLED");
   }
 
-  const targetType = input.isMakeUp ? "FINAL" : input.examType;
+  const targetType = isMakeUp ? "FINAL" : input.examType;
   const examConfig = await prisma.examConfig.findUnique({
     where: { courseId_examType: { courseId: input.courseId, examType: targetType } },
     select: { id: true }
@@ -149,7 +253,6 @@ export async function addGrade(studentId: string, input: AddGradeInput, requeste
     throw new HttpError(400, "Exam type is not configured for this course", "EXAM_NOT_CONFIGURED");
   }
 
-  const isMakeUp = input.isMakeUp ?? false;
   return prisma.grade.upsert({
     where: {
       enrollmentId_examConfigId_isMakeUp: {
@@ -172,7 +275,7 @@ async function computeCourseReport(
   enrollmentId: string,
   course: CourseLike,
   passingScore: number
-) {
+): Promise<CourseReport> {
   const configs = await prisma.examConfig.findMany({
     where: { courseId: course.id },
     orderBy: { examType: "asc" }
@@ -215,7 +318,8 @@ async function computeCourseReport(
     }
   }
 
-  const weightedAverage = weightOfScored > 0 ? weightedSum / weightOfScored : null;
+  const rawAverage = weightOfScored > 0 ? weightedSum / weightOfScored : null;
+  const weightedAverage = rawAverage === null ? null : roundToTwo(rawAverage);
   const weightsComplete = Math.abs(totalWeight - 100) <= 1e-6;
 
   let status: ReportStatusValue;
@@ -228,7 +332,7 @@ async function computeCourseReport(
   return {
     courseId: course.id,
     courseName: course.name,
-    weightedAverage,
+    ...(weightedAverage !== null ? { weightedAverage } : {}),
     totalWeight,
     status
   };
@@ -251,16 +355,31 @@ export async function getReportCard(
     throw new HttpError(404, "Student not found", "STUDENT_NOT_FOUND");
   }
 
-  const passingScore = await getActivePassingScore();
-  const pairs: Array<{ enrollmentId: string; course: CourseLike }> = [];
+  const fallbackPassingScore = await getActivePassingScore();
+  const pairs: ReportPair[] = [];
 
   if (query.courseId) {
     const course = await prisma.course.findUnique({
       where: { id: query.courseId },
-      select: { id: true, name: true, classroomId: true }
+      select: {
+        id: true,
+        name: true,
+        classroomId: true,
+        classroom: { select: { presetId: true } }
+      }
     });
     if (!course) {
       throw new HttpError(404, "Course not found", "COURSE_NOT_FOUND");
+    }
+
+    if (requester.role === "TEACHER") {
+      const assignment = await prisma.courseTeacher.findUnique({
+        where: { courseId_teacherId: { courseId: course.id, teacherId: requester.id } },
+        select: { courseId: true }
+      });
+      if (!assignment) {
+        throw new HttpError(403, "Teacher is not assigned to this course", "NOT_ASSIGNED");
+      }
     }
 
     const enrollment = await prisma.enrollment.findUnique({
@@ -270,24 +389,58 @@ export async function getReportCard(
     if (!enrollment) {
       throw new HttpError(404, "Student is not enrolled in this course", "NOT_ENROLLED");
     }
-    pairs.push({ enrollmentId: enrollment.id, course });
+
+    pairs.push({
+      enrollmentId: enrollment.id,
+      course: { id: course.id, name: course.name },
+      presetId: course.classroom.presetId
+    });
   } else {
     const enrollments = await prisma.enrollment.findMany({
       where: { studentId },
       select: {
         id: true,
-        classroom: { select: { courses: { select: { id: true, name: true } } } }
+        classroom: {
+          select: { presetId: true, courses: { select: { id: true, name: true } } }
+        }
       }
     });
+
+    let assignedCourseIds: Set<string> | null = null;
+    if (requester.role === "TEACHER") {
+      const assignments = await prisma.courseTeacher.findMany({
+        where: { teacherId: requester.id },
+        select: { courseId: true }
+      });
+      assignedCourseIds = new Set(assignments.map((assignment) => assignment.courseId));
+    }
+
     for (const enrollment of enrollments) {
       for (const course of enrollment.classroom.courses) {
-        pairs.push({ enrollmentId: enrollment.id, course });
+        if (assignedCourseIds && !assignedCourseIds.has(course.id)) {
+          continue;
+        }
+        pairs.push({
+          enrollmentId: enrollment.id,
+          course,
+          presetId: enrollment.classroom.presetId
+        });
       }
+    }
+
+    if (requester.role === "TEACHER" && pairs.length === 0) {
+      throw new HttpError(
+        403,
+        "Teacher is not assigned to any of the student's courses",
+        "NOT_ASSIGNED"
+      );
     }
   }
 
-  const courses = [];
+  const presetCache = new Map<string, number>();
+  const courses: CourseReport[] = [];
   for (const pair of pairs) {
+    const passingScore = await resolvePassingScore(pair.presetId, fallbackPassingScore, presetCache);
     courses.push(await computeCourseReport(pair.enrollmentId, pair.course, passingScore));
   }
 
@@ -304,9 +457,9 @@ export async function getReportCard(
 
   const averages = courses
     .map((course) => course.weightedAverage)
-    .filter((value): value is number => value !== null);
+    .filter((value): value is number => typeof value === "number");
   const finalAverage =
-    averages.length > 0 ? averages.reduce((sum, value) => sum + value, 0) / averages.length : undefined;
+    averages.length > 0 ? roundToTwo(averages.reduce((sum, value) => sum + value, 0) / averages.length) : undefined;
 
   let status: ReportStatusValue;
   if (courses.length === 0 || courses.some((course) => course.status === "PROVISIONAL")) {
