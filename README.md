@@ -35,6 +35,18 @@ npx prisma migrate deploy       # apply the schema
 npm run dev                     # http://localhost:3000 (GET /health)
 ```
 
+### Web app (React)
+
+The MVP also ships a small React SPA that drives the same API: login/RBAC, manager classes & capacity, teacher exam weights/grades/attendance, and the student report card.
+
+```bash
+cd web
+npm install
+npm run dev                     # http://localhost:5173 (proxies /api to :3000)
+```
+
+Demo accounts (password `Password123!`): `manager_gokay`, `teacher_ahmet`, `student_ali`. See [`web/README.md`](web/README.md); a 5-minute demo flow is in [`docs/Sprint-3/Demo_Script.md`](docs/Sprint-3/Demo_Script.md).
+
 ### Test
 ```bash
 npm run lint
