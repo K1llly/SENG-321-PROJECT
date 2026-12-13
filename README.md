@@ -35,6 +35,8 @@ npx prisma migrate deploy       # apply the schema
 npm run dev                     # http://localhost:3000 (GET /health)
 ```
 
+Interactive API documentation (Swagger UI) is served at **http://localhost:3000/api-docs** and is generated from [`api/seng321-project.yaml`](api/seng321-project.yaml); the raw contract is also available at `/api-docs/openapi.yaml`, so the login and every other endpoint can be tried from the browser.
+
 ### Web app (React)
 
 The MVP also ships a small React SPA that drives the same API: login/RBAC, manager classes & capacity, teacher exam weights/grades/attendance, and the student report card.
@@ -45,7 +47,9 @@ npm install
 npm run dev                     # http://localhost:5173 (proxies /api to :3000)
 ```
 
-Demo accounts (password `Password123!`): `manager_gokay`, `teacher_ahmet`, `student_ali`. See [`web/README.md`](web/README.md); a 5-minute demo flow is in [`docs/Sprint-3/Demo_Script.md`](docs/Sprint-3/Demo_Script.md).
+Demo accounts (password `Password123!`): `manager_gokay`, `teacher_ahmet`, `student_ali`. See [`web/README.md`](web/README.md).
+
+A 5-minute end-to-end demo (manager → teacher → student, including the make-up override) is documented in [`docs/Sprint-3/Demo_Script.md`](docs/Sprint-3/Demo_Script.md).
 
 ### Test
 ```bash
