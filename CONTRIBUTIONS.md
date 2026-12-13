@@ -2,7 +2,7 @@
 
 **Project:** Education Management System (Modular OBS) · **Course:** SENG 321, Ankara Bilim University
 **Repository:** https://github.com/K1llly/SENG-321-PROJECT
-**Team size:** 6 · **Last updated:** 24 November 2026 (Sprint 2 submission)
+**Team size:** 6 · **Last updated:** 13 December 2026 (Sprint 3 submission)
 
 Every team member works from their own GitHub account on a `feature/*` or `docs/*` branch and merges through a reviewed Pull Request; the links below are the evidence for each sprint.
 
@@ -10,6 +10,7 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 | :--- | :--- | :--- |
 | Sprint 1 | Project foundation, RACI, Git-Flow, OpenAPI draft, initial backlog | [Release sprint-1](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-1) · PRs [#5](https://github.com/K1llly/SENG-321-PROJECT/pull/5)–[#8](https://github.com/K1llly/SENG-321-PROJECT/pull/8) |
 | Sprint 2 | SRS + backlog refinement (US-01…US-07), NFR, quality measures, Figma UI/UX, C4/UML architecture | [Release sprint-2](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-2) · Issues [#11](https://github.com/K1llly/SENG-321-PROJECT/issues/11)–[#17](https://github.com/K1llly/SENG-321-PROJECT/issues/17) · PRs [#19](https://github.com/K1llly/SENG-321-PROJECT/pull/19), [#20](https://github.com/K1llly/SENG-321-PROJECT/pull/20), [#24](https://github.com/K1llly/SENG-321-PROJECT/pull/24), [#25](https://github.com/K1llly/SENG-321-PROJECT/pull/25), [#26](https://github.com/K1llly/SENG-321-PROJECT/pull/26), [#27](https://github.com/K1llly/SENG-321-PROJECT/pull/27) |
+| Sprint 3 | Working API MVP (auth/RBAC, classes & capacity, attendance, grading + report card, setup wizard), CI pipeline and ≥ 50 % unit-test coverage | [Release sprint-3](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-3) · Issues [#36](https://github.com/K1llly/SENG-321-PROJECT/issues/36)–[#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40) · PRs [#41](https://github.com/K1llly/SENG-321-PROJECT/pull/41)–[#53](https://github.com/K1llly/SENG-321-PROJECT/pull/53)
 
 ---
 
@@ -30,6 +31,12 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Owned the scope lock and the US-05 … US-07 decisions; reviewed the Figma prototypes (v1 → v2) and resolved the exam-weight ownership question.
 * Links: issue [#12](https://github.com/K1llly/SENG-321-PROJECT/issues/12) · PRs [#25](https://github.com/K1llly/SENG-321-PROJECT/pull/25), [#27](https://github.com/K1llly/SENG-321-PROJECT/pull/27)
 
+**Sprint 3**
+* Owned the MVP scope and the acceptance verification of US-01, US-02, US-03, US-04 and US-06: the end-to-end API smoke test (login/RBAC → preset → class/capacity → exam weights → grades → make-up → report card → attendance) passes on a clean database (20/20 checks).
+* Reviewed and merged the Sprint 3 pull requests and kept the delivered scope aligned with the SRS acceptance criteria.
+* Links: issue [#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40) · Jira `SCRUM-32`
+
+
 ## 2. Yağmur Deniz Biçer (s230201051)
 
 * **GitHub Username:** [@yagmurdbicer-a11y](https://github.com/yagmurdbicer-a11y)
@@ -46,6 +53,12 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Owns the sprint evidence verification, the `sprint-2` release/tag and the Teams submission package.
 * Links: issues [#11](https://github.com/K1llly/SENG-321-PROJECT/issues/11), [#17](https://github.com/K1llly/SENG-321-PROJECT/issues/17) · Jira `SCRUM-12`, `SCRUM-18`
 
+**Sprint 3**
+* Set up the Sprint 3 board: Epic `SCRUM-22` with the cards `S3-01` … `S3-11`, their owners and story points, and mapped every card to its GitHub issue.
+* Tracked the board and the blockers up to the 14 December deadline; owns the evidence package, the `sprint-3` release/tag and the Teams submission.
+* Links: issues [#36](https://github.com/K1llly/SENG-321-PROJECT/issues/36), [#39](https://github.com/K1llly/SENG-321-PROJECT/issues/39) · Jira `SCRUM-23`, `SCRUM-33`
+
+
 ## 3. Berkay Kervan (s230204007)
 
 * **GitHub Username:** [@roylisdead](https://github.com/roylisdead)
@@ -61,6 +74,13 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Published the SRS and PDF on the Product Owner's behalf and kept the class diagram aligned with the API roles.
 * Links: issue [#13](https://github.com/K1llly/SENG-321-PROJECT/issues/13) · PRs [#24](https://github.com/K1llly/SENG-321-PROJECT/pull/24), [#25](https://github.com/K1llly/SENG-321-PROJECT/pull/25)
 
+**Sprint 3**
+* Bootstrapped the TypeScript + Express + Prisma backend and extended the OpenAPI contract for the MVP ([#41](https://github.com/K1llly/SENG-321-PROJECT/pull/41)).
+* Implemented classes, capacity and assignments with an atomic capacity check (US-02, [#42](https://github.com/K1llly/SENG-321-PROJECT/pull/42)) and the grading engine with teacher-owned weights, grade entry, make-up override and per-course report cards (US-03/US-04, [#44](https://github.com/K1llly/SENG-321-PROJECT/pull/44)).
+* Wrote the Sprint 3 implementation notes and the architecture update ([#45](https://github.com/K1llly/SENG-321-PROJECT/pull/45), restored in [#53](https://github.com/K1llly/SENG-321-PROJECT/pull/53)).
+* Links: issues [#2](https://github.com/K1llly/SENG-321-PROJECT/issues/2), [#3](https://github.com/K1llly/SENG-321-PROJECT/issues/3), [#4](https://github.com/K1llly/SENG-321-PROJECT/issues/4)
+
+
 ## 4. Muhammed Ökmen (s260204316)
 
 * **GitHub Username:** [@okmen1306](https://github.com/okmen1306)
@@ -75,6 +95,13 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Produced the Figma UI/UX prototypes: 15 screens (login, manager users/classes/teacher assignment/timetable, teacher classes/exams/grades/attendance, student timetable/results/report card), the role-based user-flow diagram, the design tokens and the reusable component library; reworked the prototype after the Product Owner review (v2).
 * Links: issue [#14](https://github.com/K1llly/SENG-321-PROJECT/issues/14) · PR [#20](https://github.com/K1llly/SENG-321-PROJECT/pull/20) · [Figma design](https://www.figma.com/design/owRoLeG6SQryYmi6nz5RNy)
 
+**Sprint 3**
+* Implemented JWT authentication and RBAC: `POST /auth/login`, `GET /auth/me` and manager-only `GET/POST /users` ([#50](https://github.com/K1llly/SENG-321-PROJECT/pull/50)).
+* Implemented the attendance module with `EXCUSED` status, role-scoped reads and unexcused/excused counters ([#51](https://github.com/K1llly/SENG-321-PROJECT/pull/51)).
+* Implemented the setup wizard core with MEB, university and course presets ([#52](https://github.com/K1llly/SENG-321-PROJECT/pull/52)).
+* Links: issues [#9](https://github.com/K1llly/SENG-321-PROJECT/issues/9), [#22](https://github.com/K1llly/SENG-321-PROJECT/issues/22)
+
+
 ## 5. Reyhan Çetin (s230201056)
 
 * **GitHub Username:** [@reyhancetine-star](https://github.com/reyhancetine-star)
@@ -86,6 +113,12 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 **Sprint 2**
 * Authored the Non-Functional Requirements specification: performance (`p95 < 300 ms`, `p99 < 800 ms`, 100 req/s), security (JWT lifecycle, bcrypt cost ≥ 10, RBAC), concurrency/data integrity, portability and environment parity (NFR-01 … NFR-09).
 * Links: issue [#15](https://github.com/K1llly/SENG-321-PROJECT/issues/15) · PR [#26](https://github.com/K1llly/SENG-321-PROJECT/pull/26) · [`docs/Sprint-2/NFR_Specification.md`](docs/Sprint-2/NFR_Specification.md)
+
+**Sprint 3**
+* Created the GitHub Actions CI workflow (install, Prisma generate, lint, build, unit tests with coverage) ([#47](https://github.com/K1llly/SENG-321-PROJECT/pull/47)).
+* Added the PostgreSQL `docker-compose.yml` and the `.env.example` template for local and CI-friendly setup ([#48](https://github.com/K1llly/SENG-321-PROJECT/pull/48)).
+* Links: PRs [#47](https://github.com/K1llly/SENG-321-PROJECT/pull/47), [#48](https://github.com/K1llly/SENG-321-PROJECT/pull/48)
+
 
 ## 6. Serhat Eroğlu (s260201311)
 
@@ -99,3 +132,9 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Authored the Quality Measures & Verification Plan: QM-01 … QM-16 (unit coverage ≥ 50 %, ≥ 80 % on grading logic, SonarQube quality gate, OpenAPI 3.1 validation, peer-review rules), the priority test targets per user story and the rollout by sprint.
 * Performed the formal review of the Sprint 2 pull requests and reported the missing user-story acceptance criteria on PR [#25](https://github.com/K1llly/SENG-321-PROJECT/pull/25).
 * Links: issue [#16](https://github.com/K1llly/SENG-321-PROJECT/issues/16) · PR [#19](https://github.com/K1llly/SENG-321-PROJECT/pull/19) · [`docs/Sprint-2/Quality_Measures_Specification.md`](docs/Sprint-2/Quality_Measures_Specification.md)
+
+**Sprint 3**
+* Set up the Vitest test infrastructure and enforced the coverage gates in `vitest.config.mts` (50 % overall, 80 % on the grading modules) ([#43](https://github.com/K1llly/SENG-321-PROJECT/pull/43)).
+* Ran the tests with coverage in CI and published the coverage artifact ([#49](https://github.com/K1llly/SENG-321-PROJECT/pull/49)); wrote the middleware and class API tests and reviewed the Sprint 3 PRs (#50–#52).
+* Links: PRs [#43](https://github.com/K1llly/SENG-321-PROJECT/pull/43), [#49](https://github.com/K1llly/SENG-321-PROJECT/pull/49)
+
