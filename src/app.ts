@@ -6,6 +6,8 @@ import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes"
 import attendanceRouter from "./modules/attendance/attendance.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import setupRouter from "./modules/setup/setup.routes";
+import swaggerUi from "swagger-ui-express";
+import { getOpenApiDocument } from "./docs/openapi";
 
 export function createApp(): Express {
   const app = express();
@@ -16,6 +18,20 @@ export function createApp(): Express {
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
+
+  // Interactive API documentation (Swagger UI) for the OpenAPI 3.1 contract.
+  app.get("/api-docs/openapi.yaml", (_req, res) => {
+    res.type("application/yaml").sendFile("api/seng321-project.yaml", { root: process.cwd() });
+  });
+  app.use(
+    "/api-docs",
+    swaggerUi.serve,
+    swaggerUi.setup(getOpenApiDocument(), {
+      customSiteTitle: "Education Management System API",
+      swaggerOptions: { persistAuthorization: true }
+    })
+  );
+
   app.use("/setup", setupRouter);
 
   app.use("/auth", authRouter);
