@@ -29,7 +29,7 @@ export function ManagerClasses({ onOpen }: { onOpen: (classId: string) => void }
 
   useEffect(() => {
     void load();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -136,7 +136,7 @@ export function ManagerClassDetail({ classId, onBack }: { classId: string; onBac
 
   useEffect(() => {
     void load();
-  }, [classId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [classId]);
 
   const teachers = useMemo(() => users.filter((u) => u.role === "TEACHER"), [users]);
   const students = useMemo(() => users.filter((u) => u.role === "STUDENT"), [users]);
@@ -386,7 +386,7 @@ export function ManagerSetup() {
         setError(errorMessage(err));
       }
     })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   function applyTemplate(type: InstitutionType) {
     setInstitutionType(type);

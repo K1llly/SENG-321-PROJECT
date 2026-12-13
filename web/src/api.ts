@@ -38,16 +38,21 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const payload = text ? safeJson(text) : undefined;
 
   if (!response.ok) {
-    const message =
-      (payload && (payload.detail || payload.title)) ||
-      `İstek başarısız (${response.status})`;
-    throw new ApiError(response.status, message, payload?.code);
+    const problem = (payload ?? {}) as ProblemPayload;
+    const message = problem.detail || problem.title || `İstek başarısız (${response.status})`;
+    throw new ApiError(response.status, message, problem.code);
   }
 
   return payload as T;
 }
 
-function safeJson(text: string): any {
+interface ProblemPayload {
+  title?: string;
+  detail?: string;
+  code?: string;
+}
+
+function safeJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
