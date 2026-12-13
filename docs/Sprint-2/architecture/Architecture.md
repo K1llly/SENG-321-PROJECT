@@ -131,3 +131,13 @@ Demonstrates ownership validation, weight sum verification, make-up override han
   - Passwords are never stored or logged in plaintext (`bcrypt` hashing).
   - Protected routes require a valid `Authorization: Bearer <token>` header; ownership checks ensure students can only query their own attendance and report cards.
   - Parameterized queries via Prisma ORM mitigate SQL injection risks.
+
+---
+
+## 7. Sprint 3 Implementation Update
+
+The Sprint 3 implementation refines the Sprint 2 conceptual models: the Prisma schema adds a
+`Course` entity with a multi-teacher `CourseTeacher` mapping and computes report cards per course.
+See [`docs/Sprint-3/Implementation_Notes.md`](../../Sprint-3/Implementation_Notes.md) for the
+resolved decisions (course ownership, `PROVISIONAL` vs `422` report cards, endpoint alignment) and
+`prisma/schema.prisma` as the source of truth for the data model.
