@@ -134,11 +134,34 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /setup/presets:
+    get:
+      operationId: listPresetTemplates
+      tags: [Setup]
+      summary: List the built-in presets the setup wizard offers (US-06, MANAGER)
+      description: >-
+        One preset per institution type with its grading system (MEB, UNIVERSITY or COURSE),
+        default passing score, absence limit, report name and suggested exam weights.
+      responses:
+        '200':
+          description: Built-in presets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PresetTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /setup/preset:
     get:
       operationId: getInstitutionPreset
       tags: [Setup]
       summary: Get the active institution preset (US-06)
+      description: Readable by every role so that menus and forms can adapt to the institution type. 404 until the wizard has been run.
       responses:
         '200':
           description: The active institution preset
@@ -155,8 +178,11 @@ paths:
     put:
       operationId: updateInstitutionPreset
       tags: [Setup]
-      summary: Create or update the institution preset (US-06)
-      description: Persists the institution type, academic term, passing score, and absence threshold used by the grading and attendance rules.
+      summary: Create or update the institution preset (US-06, MANAGER)
+      description: >-
+        Persists the institution type, academic term, passing score, and absence threshold used by the grading
+        and attendance rules. When passingScore or absenceThreshold is left out, the defaults of the selected
+        institution type's preset are applied (MEB schools 50 / 10 days, university 60 / 4 weeks, courses 50 / none).
       requestBody:
         required: true
         content:
@@ -626,16 +652,46 @@ components:
         institutionType: { $ref: '#/components/schemas/InstitutionType' }
         academicTerm: { type: string, example: "2026-2027 Fall" }
         passingScore: { type: number, format: float, example: 50 }
-        absenceThreshold: { type: integer, example: 10 }
+        absenceThreshold: { type: [integer, 'null'], example: 10 }
+        updatedAt: { type: string, format: date-time }
+        gradingSystem: { $ref: '#/components/schemas/GradingSystem' }
+        gradeScale: { type: string, example: "0-100" }
+        absenceUnit: { type: [string, 'null'], enum: [DAYS, WEEKS, null] }
+        reportName: { type: string, example: "Karne" }
+        suggestedExamWeights:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamConfig'
+
+    GradingSystem:
+      type: string
+      enum: [MEB, UNIVERSITY, COURSE]
+
+    PresetTemplate:
+      type: object
+      required: [institutionType, label, gradingSystem, passingScore, suggestedExamWeights]
+      properties:
+        institutionType: { $ref: '#/components/schemas/InstitutionType' }
+        label: { type: string, example: "High school (MEB)" }
+        gradingSystem: { $ref: '#/components/schemas/GradingSystem' }
+        gradeScale: { type: string, example: "0-100" }
+        passingScore: { type: number, format: float, example: 50 }
+        absenceThreshold: { type: [integer, 'null'], example: 10 }
+        absenceUnit: { type: [string, 'null'], enum: [DAYS, WEEKS, null] }
+        reportName: { type: string, example: "Karne" }
+        suggestedExamWeights:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamConfig'
 
     UpdateInstitutionPreset:
       type: object
-      required: [institutionType, academicTerm, passingScore]
+      required: [institutionType, academicTerm]
       properties:
         institutionType: { $ref: '#/components/schemas/InstitutionType' }
         academicTerm: { type: string, example: "2026-2027 Fall" }
-        passingScore: { type: number, format: float, minimum: 0, maximum: 100, example: 50 }
-        absenceThreshold: { type: integer, minimum: 0, example: 10 }
+        passingScore: { type: number, format: float, minimum: 0, maximum: 100, example: 50, description: "Defaults to the preset value" }
+        absenceThreshold: { type: [integer, 'null'], minimum: 0, example: 10, description: "Defaults to the preset value; null means no limit" }
 
     ClassRoom:
       type: object
