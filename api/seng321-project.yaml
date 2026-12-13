@@ -783,14 +783,6 @@ components:
         studentId: { type: string, format: uuid }
         classroomId: { type: string, format: uuid }
         enrolledAt: { type: string, format: date-time }
-        student:
-          type: object
-          description: Student profile, present in the class detail response so the UI can show names.
-          properties:
-            id: { type: string, format: uuid }
-            username: { type: string, example: "student_ali" }
-            fullName: { type: string, example: "Ali Kaya" }
-            role: { $ref: '#/components/schemas/Role' }
 
     EnrollStudent:
       type: object

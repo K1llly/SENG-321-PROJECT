@@ -145,11 +145,7 @@ export async function getClassDetail(user: AuthUser, classId: string) {
     include: {
       _count: { select: { enrollments: true } },
       courses: { orderBy: { createdAt: "asc" }, include: { teachers: true } },
-      // The student profile is included so managers and teachers can see who is
-      // enrolled without a second lookup (the UI needs a name, not a UUID).
-      enrollments: {
-        include: { student: { select: { id: true, username: true, fullName: true, role: true } } }
-      }
+      enrollments: true
     }
   });
 

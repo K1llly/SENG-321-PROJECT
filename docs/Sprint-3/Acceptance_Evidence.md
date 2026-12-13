@@ -84,27 +84,9 @@ npm run build && node dist/server.js          # http://localhost:3000/health
 
 Then repeat the calls listed in section 2 with `curl` (the demo users are `manager_gokay`, `teacher_ahmet`, `student_ali`).
 
-## 5. UI acceptance run (React SPA)
+## 5. Known gaps at the time of this check
 
-The same flow was repeated through the React app (`web/`, Vite + React + TypeScript)
-against a clean database, using the demo accounts and the seeded data.
+* The MVP is **API-only**; the React frontend is delivered separately by the frontend owner.
 
-| Screen | Expected | Result |
-| :--- | :--- | :--- |
-| Login | JWT issued, role-based landing | Manager lands on *Classes & capacity*; wrong password shows the 401 message |
-| Manager → class `9-A` | Class created, teacher assigned, student enrolled | `1/20` enrolled, teacher name and student name rendered |
-| Manager → institution setup | Preset saved and templates listed | `HIGH_SCHOOL`, term, passing 70, absence 10 |
-| Teacher → `Matematik` | Weights 40/60, grades, attendance | Total badge shows **100 %**, grades 80 / 60 accepted, attendance saved |
-| Student → report card | 68 · FAILED | **68 · FAILED** |
-| Student → report card after make-up 90 | 86 · PASSED | **86 · PASSED** |
-| Student → attendance | 1 present, 0 absent, limit 10 | 1 present, 0 unexcused, 0 excused, 0 late |
-
-Screenshots: [`01-login.jpg`](screens/01-login.jpg) · [`02-manager-class.jpg`](screens/02-manager-class.jpg) ·
-[`03-teacher-course.jpg`](screens/03-teacher-course.jpg) · [`04-student-report-68.jpg`](screens/04-student-report-68.jpg) ·
-[`05-student-report-86.jpg`](screens/05-student-report-86.jpg) · [`06-student-attendance.jpg`](screens/06-student-attendance.jpg)
-
-## 6. Known gaps at the time of this check
-
-* The React app covers login and the core role flows (classes, grading, attendance, report card, setup); the remaining Figma screens (timetable planner, mock exams) belong to the final sprint.
 * The new auth, attendance and setup modules are exercised by this manual acceptance run but do not yet have dedicated automated unit tests; the overall coverage gate (≥ 50 %) is met at **76.96 % lines / 71.42 % branches**.
 * Hybrid scheduling and mock exams (US-05, US-07) remain final-sprint scope.
