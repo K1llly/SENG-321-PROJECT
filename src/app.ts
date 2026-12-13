@@ -1,5 +1,6 @@
 import cors from "cors";
 import express, { type Express } from "express";
+import { authRouter, usersRouter } from "./modules/auth/auth.routes";
 import classesRouter from "./modules/classes/classes.routes";
 import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
@@ -14,6 +15,8 @@ export function createApp(): Express {
     res.status(200).json({ status: "ok" });
   });
 
+  app.use("/auth", authRouter);
+  app.use("/users", usersRouter);
   app.use("/classes", classesRouter);
   app.use("/courses", coursesRouter);
   app.use("/students", studentsRouter);
