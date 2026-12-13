@@ -4,6 +4,7 @@ import { authRouter, usersRouter } from "./modules/auth/auth.routes";
 import classesRouter from "./modules/classes/classes.routes";
 import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
+import setupRouter from "./modules/setup/setup.routes";
 
 export function createApp(): Express {
   const app = express();
@@ -14,6 +15,7 @@ export function createApp(): Express {
   app.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
+  app.use("/setup", setupRouter);
 
   app.use("/auth", authRouter);
   app.use("/users", usersRouter);
