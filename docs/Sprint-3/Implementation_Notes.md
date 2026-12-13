@@ -40,13 +40,13 @@ the end of Sprint 2.
 | :--- | :--- | :--- | :--- |
 | **Classes & capacity** | Implemented | Create classes, courses and teacher assignments; enroll students with an atomic capacity check. | `GET/POST /classes`, `GET /classes/{classId}`, `GET/POST /classes/{classId}/courses`, `POST /classes/{classId}/teachers`, `POST /classes/{classId}/enrollments` |
 | **Grading & report card** | Implemented | Configure exam weights, enter grades, compute weighted averages with make-up override. | `GET/PUT /courses/{courseId}/exam-config`, `POST /students/{studentId}/grades`, `GET /students/{studentId}/report-card` |
-| **Auth & RBAC** | In progress (SCRUM-24) | JWT/RBAC middleware is in place; the login, profile and user-management endpoints are planned. | `POST /auth/login`, `GET /auth/me`, `GET/POST /users` |
-| **Setup** | Planned (SCRUM-28) | Persist the institution preset (type, term, passing score, absence threshold). | `GET/PUT /setup/preset` |
-| **Attendance** | Planned (SCRUM-26) | Record daily attendance and expose a student's absence totals. | `POST /classes/{classId}/attendance`, `GET /students/{studentId}/attendance` |
+| **Auth & RBAC** | Implemented | JWT login, current-user profile and manager-only user management with role-based middleware. | `POST /auth/login`, `GET /auth/me`, `GET/POST /users` |
+| **Setup** | Implemented | Persist the institution preset (type, term, passing score, absence threshold); managers can list templates and update it. | `GET /setup/presets`, `GET/PUT /setup/preset` |
+| **Attendance** | Implemented | Record `PRESENT`/`ABSENT`/`LATE`/`EXCUSED` attendance per class and date and expose a student's absence totals. | `POST /classes/{classId}/attendance`, `GET /students/{studentId}/attendance` |
 
-Only the `/classes`, `/courses` and `/students` routers are mounted in `src/app.ts` today; the
-planned `/auth/*`, `/users`, `/setup/preset` and attendance endpoints return `404` until SCRUM-24,
-SCRUM-26 and SCRUM-28 merge.
+All routers are mounted in `src/app.ts`: `/auth`, `/users`, `/classes`, `/courses`, `/students`
+and `/setup`, plus the attendance routes mounted at the application root
+(`/classes/{classId}/attendance`, `/students/{studentId}/attendance`).
 
 Modules follow the same internal layout: `<module>.schema.ts` (Zod validation), `.service.ts`
 (domain logic and Prisma access), `.controller.ts` (HTTP mapping) and `.routes.ts` (Express router

@@ -14,21 +14,22 @@ Sprint 3 delivers the first working version of the product: an API-first MVP bui
 ### MVP modules and status
 - **Classes & capacity (US-02) — implemented:** classes with a maximum capacity, courses, teacher assignment and student enrollment with an atomic capacity check (`409` when full).
 - **Grading & report card (US-03, US-04) — implemented:** teacher-owned exam weights that must sum to `100`, grade entry in `0..100`, weighted averages with a make-up override and per-course report cards (`PROVISIONAL` / `PASSED` / `FAILED`).
-- **Auth & RBAC — in progress (SCRUM-24):** the JWT authentication and role-based authorization middleware is in place; `POST /auth/login`, `GET /auth/me` and the `/users` endpoints are planned until SCRUM-24 merges.
-- **Attendance (FR-ATT) — planned (SCRUM-26):** daily `PRESENT` / `ABSENT` / `LATE` records per class and date.
-- **Setup wizard core (US-06) — planned (SCRUM-28):** institution preset (type, term, passing score, absence threshold).
-- **Scheduling preparation (US-05) — data model only:** `TeacherAvailability` and `ScheduleSlot` tables.
+- **Auth & RBAC (US-01) — implemented:** `POST /auth/login` returns a signed JWT, `GET /auth/me` returns the current user, and `GET/POST /users` is manager-only (`403` for other roles).
+- **Attendance (FR-ATT) — implemented:** teachers record `PRESENT` / `ABSENT` / `LATE` / `EXCUSED` per class and date (re-submitting a date updates it); students see their own history plus unexcused/excused totals, scoped by role.
+- **Setup wizard core (US-06) — implemented:** `GET /setup/preset` exposes the active institution preset (type, term, passing score, absence threshold) and managers can list the templates and update the preset through `GET /setup/presets` and `PUT /setup/preset`.
+- **Scheduling preparation (US-05) — data model only:** `TeacherAvailability` and `ScheduleSlot` tables (the scheduling engine is a final-sprint item).
 
-> Only the `/classes`, `/courses` and `/students` routers are mounted today. The `/auth/*`, `/users`, `/setup/preset` and attendance endpoints return `404` until SCRUM-24, SCRUM-26 and SCRUM-28 merge.
+All routers are mounted: `/auth`, `/users`, `/classes`, `/courses`, `/students`, `/setup` and the attendance routes under `/classes/:classId/attendance` and `/students/:studentId/attendance`.
 
 ### Run locally
 ```bash
 # 1) copy the environment template and fill DATABASE_URL / JWT_SECRET
-copy .env.example .env          # Windows (use `cp` on macOS/Linux)
+cp .env.example .env            # Windows: copy .env.example .env
 
-# 2) install and prepare the database
+# 2) start PostgreSQL (Docker) and prepare the database
+docker compose up -d db         # PostgreSQL 16 on localhost:5432
 npm install
-npx prisma migrate deploy       # apply the schema to PostgreSQL
+npx prisma migrate deploy       # apply the schema
 
 # 3) start the API
 npm run dev                     # http://localhost:3000 (GET /health)
