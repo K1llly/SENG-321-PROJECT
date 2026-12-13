@@ -441,8 +441,11 @@ paths:
     post:
       operationId: recordAttendance
       tags: [Attendance]
-      summary: Record Present/Absent/Late attendance for a class on a date (US-03)
-      description: Re-submitting the same date updates the existing records instead of duplicating them.
+      summary: Record Present/Absent/Late/Excused attendance for a class on a date (US-03)
+      description: >-
+        Only a teacher assigned to a course of the class may record attendance (otherwise 403).
+        Every student must be enrolled in the class (otherwise 400 STUDENT_NOT_ENROLLED).
+        Re-submitting the same date updates the existing records instead of duplicating them.
       parameters:
         - $ref: '#/components/parameters/ClassId'
       requestBody:
@@ -474,8 +477,18 @@ paths:
       operationId: getStudentAttendance
       tags: [Attendance]
       summary: Get a student's attendance history and absence totals (US-03)
+      description: >-
+        Students see only their own attendance, teachers only students of classes they teach, managers everyone.
+        totalAbsent counts unexcused absences only; excused absences are counted in totalExcused.
       parameters:
         - $ref: '#/components/parameters/StudentId'
+        - in: query
+          name: classId
+          required: false
+          description: Limit the history to one class.
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: Attendance history of the student
@@ -603,7 +616,7 @@ components:
 
     AttendanceStatus:
       type: string
-      enum: [PRESENT, ABSENT, LATE]
+      enum: [PRESENT, ABSENT, LATE, EXCUSED]
 
     ReportStatus:
       type: string
@@ -824,20 +837,25 @@ components:
       properties:
         id: { type: string, format: uuid }
         studentId: { type: string, format: uuid }
+        classroomId: { type: string, format: uuid }
         date: { type: string, format: date }
         status: { $ref: '#/components/schemas/AttendanceStatus' }
 
     StudentAttendance:
       type: object
-      required: [studentId, records, totalAbsent, totalLate]
+      required: [studentId, records, totalAbsent, totalExcused, totalLate]
       properties:
         studentId: { type: string, format: uuid }
         records:
           type: array
           items:
             $ref: '#/components/schemas/AttendanceRecord'
-        totalAbsent: { type: integer, minimum: 0 }
+        totalAbsent: { type: integer, minimum: 0, description: "Unexcused absences (the absence counter)" }
+        totalExcused: { type: integer, minimum: 0 }
         totalLate: { type: integer, minimum: 0 }
+        totalPresent: { type: integer, minimum: 0 }
+        absenceThreshold: { type: [integer, 'null'], description: "From the active institution preset" }
+        overAbsenceLimit: { type: boolean }
 
     NewGrade:
       type: object
