@@ -35,6 +35,18 @@ npx prisma migrate deploy       # apply the schema
 npm run dev                     # http://localhost:3000 (GET /health)
 ```
 
+### Web app (React)
+
+```bash
+cd web
+npm install
+npm run dev                     # http://localhost:5173 (Vite proxies /api to :3000)
+```
+
+Screens: manager dashboard/classes/users/setup, teacher classes/weights/grades/attendance,
+student report card/attendance. Demo accounts (password `Password123!`): `manager_gokay`,
+`teacher_ahmet`, `student_ali`. See [`web/README.md`](web/README.md).
+
 Interactive API documentation (Swagger UI) is served at **http://localhost:3000/api-docs** and is generated from [`api/seng321-project.yaml`](api/seng321-project.yaml); the raw contract is also available at `/api-docs/openapi.yaml`, so the login and every other endpoint can be tried from the browser.
 
 ### Test

@@ -10,7 +10,7 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 | :--- | :--- | :--- |
 | Sprint 1 | Project foundation, RACI, Git-Flow, OpenAPI draft, initial backlog | [Release sprint-1](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-1) · PRs [#5](https://github.com/K1llly/SENG-321-PROJECT/pull/5)–[#8](https://github.com/K1llly/SENG-321-PROJECT/pull/8) |
 | Sprint 2 | SRS + backlog refinement (US-01…US-07), NFR, quality measures, Figma UI/UX, C4/UML architecture | [Release sprint-2](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-2) · Issues [#11](https://github.com/K1llly/SENG-321-PROJECT/issues/11)–[#17](https://github.com/K1llly/SENG-321-PROJECT/issues/17) · PRs [#19](https://github.com/K1llly/SENG-321-PROJECT/pull/19), [#20](https://github.com/K1llly/SENG-321-PROJECT/pull/20), [#24](https://github.com/K1llly/SENG-321-PROJECT/pull/24), [#25](https://github.com/K1llly/SENG-321-PROJECT/pull/25), [#26](https://github.com/K1llly/SENG-321-PROJECT/pull/26), [#27](https://github.com/K1llly/SENG-321-PROJECT/pull/27) |
-| Sprint 3 | Working MVP (API): auth/RBAC, classes & capacity, attendance, grading + report card, setup wizard; CI pipeline and ≥ 50 % unit-test coverage | [Release sprint-3](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-3) · Issues [#36](https://github.com/K1llly/SENG-321-PROJECT/issues/36)–[#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40) · PRs [#41](https://github.com/K1llly/SENG-321-PROJECT/pull/41)–[#53](https://github.com/K1llly/SENG-321-PROJECT/pull/53)
+| Sprint 3 | Working MVP (API + React SPA): auth/RBAC, classes & capacity, attendance, grading + report card, setup wizard; CI pipeline and ≥ 50 % unit-test coverage | [Release sprint-3](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-3) · Issues [#36](https://github.com/K1llly/SENG-321-PROJECT/issues/36)–[#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40) · PRs [#41](https://github.com/K1llly/SENG-321-PROJECT/pull/41)–[#53](https://github.com/K1llly/SENG-321-PROJECT/pull/53)
 
 ---
 
@@ -34,7 +34,7 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 **Sprint 3**
 * Owned the MVP scope and the acceptance verification of US-01, US-02, US-03, US-04 and US-06: the end-to-end API smoke test (login/RBAC → preset → class/capacity → exam weights → grades → make-up → report card → attendance) passes on a clean database (20/20 checks).
 * Reviewed and merged the Sprint 3 pull requests and kept the delivered scope aligned with the SRS acceptance criteria.
-* Delivered the demo/submission tooling: Swagger UI at `/api-docs`, the 5-minute demo script ([`docs/Sprint-3/Demo_Script.md`](docs/Sprint-3/Demo_Script.md)) and the Sprint 3 submission package ([#55](https://github.com/K1llly/SENG-321-PROJECT/issues/55)).
+* Delivered the demo/submission tooling: Swagger UI at `/api-docs`, the 5-minute demo script ([`docs/Sprint-3/Demo_Script.md`](docs/Sprint-3/Demo_Script.md)), the UI acceptance evidence and the `v0.1.0-mvp` release package ([#55](https://github.com/K1llly/SENG-321-PROJECT/issues/55)).
 * Links: issues [#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40), [#55](https://github.com/K1llly/SENG-321-PROJECT/issues/55) · Jira `SCRUM-32`, `SCRUM-36`
 
 
@@ -79,7 +79,7 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Bootstrapped the TypeScript + Express + Prisma backend and extended the OpenAPI contract for the MVP ([#41](https://github.com/K1llly/SENG-321-PROJECT/pull/41)).
 * Implemented classes, capacity and assignments with an atomic capacity check (US-02, [#42](https://github.com/K1llly/SENG-321-PROJECT/pull/42)) and the grading engine with teacher-owned weights, grade entry, make-up override and per-course report cards (US-03/US-04, [#44](https://github.com/K1llly/SENG-321-PROJECT/pull/44)).
 * Wrote the Sprint 3 implementation notes and the architecture update ([#45](https://github.com/K1llly/SENG-321-PROJECT/pull/45), restored in [#53](https://github.com/K1llly/SENG-321-PROJECT/pull/53)).
-* Owns the React MVP frontend (S3-12, [#54](https://github.com/K1llly/SENG-321-PROJECT/issues/54)): to be implemented and pushed from his own account; the scope and acceptance criteria are in the issue and in `Sprint3_Kalan_Isler_Berkay_Gokay.md`.
+* Delivered the React MVP frontend (S3-12, [#54](https://github.com/K1llly/SENG-321-PROJECT/issues/54)) from his own account: `web/` with login, manager dashboard/classes/users/setup, teacher classes/weights/grades/attendance, student report card and attendance, the greyed placeholder menus for the final-sprint modules, and the CI `web` job ([#59](https://github.com/K1llly/SENG-321-PROJECT/pull/59)).
 * Links: issues [#2](https://github.com/K1llly/SENG-321-PROJECT/issues/2), [#3](https://github.com/K1llly/SENG-321-PROJECT/issues/3), [#4](https://github.com/K1llly/SENG-321-PROJECT/issues/4), [#54](https://github.com/K1llly/SENG-321-PROJECT/issues/54)
 
 

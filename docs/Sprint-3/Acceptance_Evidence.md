@@ -84,9 +84,24 @@ npm run build && node dist/server.js          # http://localhost:3000/health
 
 Then repeat the calls listed in section 2 with `curl` (the demo users are `manager_gokay`, `teacher_ahmet`, `student_ali`).
 
-## 5. Known gaps at the time of this check
+## 5. UI acceptance run (React SPA, #59)
 
-* The MVP is **API-only**; the React frontend is delivered separately by the frontend owner.
+The same flow was repeated through the React app (`web/`, Vite + React + Tailwind +
+react-router) on a clean database.
+
+| Screen | Expected | Result |
+| :--- | :--- | :--- |
+| Login | role-based landing after a valid JWT | Manager lands on the dashboard; demo buttons prefill the accounts |
+| Manager dashboard | users, classes, institution summary | 1 student, 1 teacher, classes and preset counters render |
+| Teacher → `9-A` → `Matematik` | weights, grades, attendance | 40/60 weights with the "100 %" indicator, grade entry with the make-up checkbox |
+| Student → report card | 86 · PASSED after the make-up | **86.00 · PASSED**, course `Matematik` 86 / 100 % |
+| Student → attendance | totals and records | matches the API totals |
+
+Screenshots: [`01-login.jpg`](screens/01-login.jpg) · [`02-manager-dashboard.jpg`](screens/02-manager-dashboard.jpg) ·
+[`03-teacher-classes.jpg`](screens/03-teacher-classes.jpg) · [`04-teacher-course.jpg`](screens/04-teacher-course.jpg) ·
+[`05-student-report.jpg`](screens/05-student-report.jpg)
+
+## 6. Known gaps at the time of this check
 
 * The new auth, attendance and setup modules are exercised by this manual acceptance run but do not yet have dedicated automated unit tests; the overall coverage gate (≥ 50 %) is met at **76.96 % lines / 71.42 % branches**.
 * Hybrid scheduling and mock exams (US-05, US-07) remain final-sprint scope.
