@@ -4,7 +4,7 @@
 
 | Part | URL |
 | :--- | :--- |
-| Web app (SPA) | https://ems-web-rho.vercel.app |
+| Web app (SPA) | https://team23ems.vercel.app |
 | API | https://ems-api-beryl.vercel.app (health: `/health`, docs: `/api-docs`) |
 | Database | Neon Postgres (`ems-db`, connected to the `ems-api` project) |
 
