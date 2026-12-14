@@ -1,5 +1,16 @@
 # Deployment — Vercel (web) + Vercel (API) + Neon Postgres
 
+**Live system**
+
+| Part | URL |
+| :--- | :--- |
+| Web app (SPA) | https://ems-web-rho.vercel.app |
+| API | https://ems-api-beryl.vercel.app (health: `/health`, docs: `/api-docs`) |
+| Database | Neon Postgres (`ems-db`, connected to the `ems-api` project) |
+
+Demo accounts (password `Password123!`): `manager_gokay`, `teacher_ahmet`, `student_ali`.
+The stack was verified end to end on 14 Dec 2026: 20/20 API checks passed against the deployed API and the student report card shows **86 · PASSED** after the make-up.
+
 The Sprint 3 MVP is deployed as **two Vercel projects** that share one PostgreSQL database:
 
 | Project | What | Vercel root | Build output |

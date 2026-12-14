@@ -52,3 +52,7 @@ export function createApp(): Express {
 
   return app;
 }
+
+// Vercel detects `src/app` as the Express entry point and requires a default
+// export of the app instance; the named factory stays for the tests and server.
+export default createApp();

@@ -51,6 +51,8 @@ Interactive API documentation (Swagger UI) is served at **http://localhost:3000/
 
 ### Deployment
 
+**Live demo:** web https://ems-web-rho.vercel.app · API https://ems-api-beryl.vercel.app
+
 The MVP is deployed on Vercel: a static React project (`web/`) and the Express API as a
 Vercel Function, backed by a Neon PostgreSQL database. See
 [`docs/Sprint-3/Deployment.md`](docs/Sprint-3/Deployment.md) for the steps and environment
