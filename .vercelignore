@@ -1,0 +1,10 @@
+# Local-only artefacts; keep the function bundle small
+node_modules
+web/node_modules
+web/dist
+coverage
+dist
+docs/Sprint-2/UI-UX/screens
+.git
+.env
+*.log

@@ -49,6 +49,13 @@ student report card/attendance. Demo accounts (password `Password123!`): `manage
 
 Interactive API documentation (Swagger UI) is served at **http://localhost:3000/api-docs** and is generated from [`api/seng321-project.yaml`](api/seng321-project.yaml); the raw contract is also available at `/api-docs/openapi.yaml`, so the login and every other endpoint can be tried from the browser.
 
+### Deployment
+
+The MVP is deployed on Vercel: a static React project (`web/`) and the Express API as a
+Vercel Function, backed by a Neon PostgreSQL database. See
+[`docs/Sprint-3/Deployment.md`](docs/Sprint-3/Deployment.md) for the steps and environment
+variables.
+
 ### Test
 ```bash
 npm run lint

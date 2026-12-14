@@ -20,17 +20,23 @@ export function createApp(): Express {
   });
 
   // Interactive API documentation (Swagger UI) for the OpenAPI 3.1 contract.
-  app.get("/api-docs/openapi.yaml", (_req, res) => {
-    res.type("application/yaml").sendFile("api/seng321-project.yaml", { root: process.cwd() });
-  });
-  app.use(
-    "/api-docs",
-    swaggerUi.serve,
-    swaggerUi.setup(getOpenApiDocument(), {
-      customSiteTitle: "Education Management System API",
-      swaggerOptions: { persistAuthorization: true }
-    })
-  );
+  // The contract file may be absent from the serverless bundle, so the docs are
+  // optional and must never break the API itself.
+  try {
+    app.get("/api-docs/openapi.yaml", (_req, res) => {
+      res.type("application/yaml").sendFile("api/seng321-project.yaml", { root: process.cwd() });
+    });
+    app.use(
+      "/api-docs",
+      swaggerUi.serve,
+      swaggerUi.setup(getOpenApiDocument(), {
+        customSiteTitle: "Education Management System API",
+        swaggerOptions: { persistAuthorization: true }
+      })
+    );
+  } catch (error) {
+    console.warn("Swagger UI disabled:", error);
+  }
 
   app.use("/setup", setupRouter);
 
