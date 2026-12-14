@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Alert, Card, Empty, Loading, Table } from '../components/ui'
+import { api } from '../lib/api'
+import type { ClassRoom, Course } from '../types'
+
+interface ClassWithCourses {
+  classroom: ClassRoom
+  courses: Course[]
+}
+
+export default function TeacherClassesPage() {
+  const navigate = useNavigate()
+  const [rows, setRows] = useState<ClassWithCourses[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    ;(async () => {
+      try {
+        const classes = await api.classes.list()
+        const withCourses = await Promise.all(
+          classes.map(async (classroom) => ({
+            classroom,
+            courses: await api.classes.courses(classroom.id)
+          }))
+        )
+        if (active) {
+          setRows(withCourses)
+          setError(null)
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Failed to load your classes')
+      } finally {
+        if (active) setLoading(false)
+      }
+    })()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (loading) {
+    return <Loading />
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-xl font-bold text-ink">My Classes</h1>
+        <p className="text-sm text-muted">Sections and courses assigned to you.</p>
+      </div>
+
+      <Alert kind="error">{error}</Alert>
+
+      {rows.length === 0 ? (
+        <Card title="My classes">
+          <Empty>You are not assigned to any class yet.</Empty>
+        </Card>
+      ) : (
+        rows.map(({ classroom, courses }) => (
+          <Card
+            key={classroom.id}
+            title={classroom.name}
+            subtitle={`Capacity ${classroom.capacity} · Enrolled ${classroom.enrolled}`}
+          >
+            {courses.length === 0 ? (
+              <Empty>No courses in this class.</Empty>
+            ) : (
+              <Table head={['Course', 'Code', '']}>
+                {courses.map((course) => (
+                  <tr key={course.id}>
+                    <td className="px-3 py-2 font-medium text-ink">{course.name}</td>
+                    <td className="px-3 py-2">{course.code ?? '—'}</td>
+                    <td className="px-3 py-2 text-right">
+                      <button
+                        type="button"
+                        className="btn-ghost px-3 py-1"
+                        onClick={() =>
+                          navigate(`/dashboard/my-classes/${classroom.id}/courses/${course.id}`, {
+                            state: { courseName: course.name }
+                          })
+                        }
+                      >
+                        Open
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            )}
+          </Card>
+        ))
+      )}
+    </div>
+  )
+}
