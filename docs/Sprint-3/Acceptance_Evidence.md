@@ -101,6 +101,18 @@ Screenshots: [`01-login.jpg`](screens/01-login.jpg) · [`02-manager-dashboard.jp
 [`03-teacher-classes.jpg`](screens/03-teacher-classes.jpg) · [`04-teacher-course.jpg`](screens/04-teacher-course.jpg) ·
 [`05-student-report.jpg`](screens/05-student-report.jpg)
 
+### Process evidence (Jira and GitHub)
+
+Captured on 14 December during the finalisation; the two follow-up cards (`S3-12`, `S3-13`) were still open in Jira at that moment and are completed by #59/#60.
+
+| Artifact | What it shows | File |
+| :--- | :--- | :--- |
+| Jira timeline | Sprint 2 and Sprint 3 epics with every card `Done` | [`process/01-jira-sprint-timeline.png`](screens/process/01-jira-sprint-timeline.png) |
+| Jira Sprint 3 backlog | 13 work items with owners, points and status | [`process/02-jira-sprint3-backlog.png`](screens/process/02-jira-sprint3-backlog.png) |
+| Jira Sprint 3 board | Done 11 / To Do 2 (the follow-up cards) | [`process/03-jira-sprint3-board.png`](screens/process/03-jira-sprint3-board.png) |
+| GitHub issues (closed) | Sprint 3 issues closed with links to the PRs | [`process/04-github-issues-closed.png`](screens/process/04-github-issues-closed.png) |
+| GitHub issues (open) | Only the final-sprint backlog and the submission card remain | [`process/05-github-issues-open.png`](screens/process/05-github-issues-open.png) |
+
 ## 6. Known gaps at the time of this check
 
 * The new auth, attendance and setup modules are exercised by this manual acceptance run but do not yet have dedicated automated unit tests; the overall coverage gate (≥ 50 %) is met at **76.96 % lines / 71.42 % branches**.
