@@ -145,7 +145,11 @@ export async function getClassDetail(user: AuthUser, classId: string) {
     include: {
       _count: { select: { enrollments: true } },
       courses: { orderBy: { createdAt: "asc" }, include: { teachers: true } },
-      enrollments: true
+      // Teachers cannot list users, so the roster carries each student's name.
+      enrollments: {
+        orderBy: { enrolledAt: "asc" },
+        include: { student: { select: { id: true, fullName: true, username: true } } }
+      }
     }
   });
 

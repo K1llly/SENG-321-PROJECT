@@ -210,7 +210,7 @@ export default function TeacherCoursePage() {
               <option value="">Select…</option>
               {enrollments.map((enrollment) => (
                 <option key={enrollment.studentId} value={enrollment.studentId}>
-                  Student {shortId(enrollment.studentId)}
+                  {studentLabel(enrollment)}
                 </option>
               ))}
             </select>
@@ -274,7 +274,7 @@ export default function TeacherCoursePage() {
             <Table head={['Student', 'Status']}>
               {enrollments.map((enrollment) => (
                 <tr key={enrollment.studentId}>
-                  <td className="px-3 py-2">Student {shortId(enrollment.studentId)}</td>
+                  <td className="px-3 py-2">{studentLabel(enrollment)}</td>
                   <td className="px-3 py-2">
                     <select
                       className="input w-40"
@@ -304,4 +304,8 @@ export default function TeacherCoursePage() {
       </Card>
     </div>
   )
+}
+
+function studentLabel(enrollment: Enrollment): string {
+  return enrollment.student?.fullName ?? `Student ${shortId(enrollment.studentId)}`
 }
