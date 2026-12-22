@@ -17,7 +17,7 @@ export function menuFor(role: Role): MenuItem[] {
       { key: 'dashboard', label: 'Dashboard', path: '/dashboard' },
       { key: 'classes', label: 'Classes & Capacity', path: '/dashboard/classes' },
       { key: 'users', label: 'Users & Assignments', path: '/dashboard/users' },
-      { key: 'setup', label: 'Institution Setup', path: '/dashboard/setup' },
+      { key: 'organization', label: 'Organization', path: '/dashboard/organization' },
       { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable', disabled: true },
       { key: 'grading', label: 'Grades & Report Analysis', path: '/dashboard/grading', disabled: true },
       { key: 'weights', label: 'Grade Weights', path: '/dashboard/weights', disabled: true },

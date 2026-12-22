@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
-import { api } from '../lib/api'
+import { PRESET_UPDATED_EVENT, api } from '../lib/api'
 import { menuFor, type MenuItem } from '../lib/menu'
 import type { Role, User } from '../types'
 import { initials } from './ui'
@@ -22,6 +22,7 @@ export function Shell({
 }) {
   const menu = menuFor(user.role)
   const [term, setTerm] = useState('')
+  const [organization, setOrganization] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
 
@@ -46,10 +47,21 @@ export function Shell({
   }, [menuOpen])
 
   useEffect(() => {
-    api.setup
-      .preset()
-      .then((preset) => setTerm(preset.academicTerm))
-      .catch(() => setTerm(''))
+    const load = () =>
+      api.setup
+        .preset()
+        .then((preset) => {
+          setTerm(preset.academicTerm)
+          setOrganization(preset.organizationName ?? '')
+        })
+        .catch(() => {
+          setTerm('')
+          setOrganization('')
+        })
+    void load()
+    // The organization page announces saves so the header shows the new name and term.
+    window.addEventListener(PRESET_UPDATED_EVENT, load)
+    return () => window.removeEventListener(PRESET_UPDATED_EVENT, load)
   }, [])
 
   return (
@@ -86,7 +98,10 @@ export function Shell({
                 <path d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <p className="truncate text-xs text-muted">{term || '2026–2027 · Fall term'}</p>
+            <p className="truncate text-xs text-muted">
+              {organization && <span className="font-semibold text-ink">{organization} · </span>}
+              {term || '2026–2027 · Fall term'}
+            </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <span className="hidden h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 sm:flex">
