@@ -46,7 +46,7 @@ export default function StudentAttendancePage() {
         <>
           {attendance.overAbsenceLimit && <Alert kind="error">The absence limit has been exceeded.</Alert>}
 
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
             <StatCard label="Present" value={attendance.totalPresent} />
             <StatCard label="Absent" value={attendance.totalAbsent} />
             <StatCard label="Excused" value={attendance.totalExcused} />

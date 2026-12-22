@@ -30,14 +30,16 @@ export function Card({
 export function Field({
   label,
   hint,
+  className = '',
   children
 }: {
   label: string
   hint?: string
+  className?: string
   children: ReactNode
 }) {
   return (
-    <label className="block">
+    <label className={`block ${className}`.trim()}>
       <span className="label">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-muted">{hint}</span>}
