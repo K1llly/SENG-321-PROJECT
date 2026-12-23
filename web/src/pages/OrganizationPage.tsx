@@ -65,6 +65,40 @@ function formFromPreset(preset: InstitutionPreset): FormState {
   }
 }
 
+// Picking a type applies its defaults; a subtype from another type is dropped.
+function applyTemplate(
+  previous: FormState,
+  next: PresetTemplate,
+  templates: PresetTemplate[],
+  termTouched: boolean
+): FormState {
+  const keepSubtype = next.subtypes?.some((option) => option.value === previous.subtype)
+  // Keep a term the manager typed; replace the previous type's default (e.g. "1st term" → "Fall").
+  const previousDefault = templates.find((item) => item.institutionType === previous.institutionType)
+    ?.defaultAcademicTerm
+  const keepTerm = termTouched && previous.academicTerm !== '' && previous.academicTerm !== previousDefault
+  return {
+    ...previous,
+    institutionType: next.institutionType,
+    subtype: keepSubtype ? previous.subtype : '',
+    academicTerm: keepTerm ? previous.academicTerm : next.defaultAcademicTerm ?? '',
+    passingScore: String(next.passingScore),
+    absenceThreshold: next.absenceThreshold === null ? '' : String(next.absenceThreshold)
+  }
+}
+
+function isStepComplete(step: Step, form: FormState): boolean {
+  if (step === 1) return form.institutionType !== ''
+  if (step === 2) return form.organizationName.trim().length >= 2 && form.academicTerm.trim() !== ''
+  return true
+}
+
+function submitLabel(step: Step, busy: boolean, exists: boolean): string {
+  if (step < 3) return 'Continue →'
+  if (busy) return 'Saving…'
+  return exists ? 'Save changes' : 'Create organization'
+}
+
 export default function OrganizationPage() {
   const [templates, setTemplates] = useState<PresetTemplate[]>([])
   const [preset, setPreset] = useState<InstitutionPreset | null>(null)
@@ -103,23 +137,8 @@ export default function OrganizationPage() {
     setForm((previous) => ({ ...previous, ...patch }))
   }
 
-  // Picking a type applies its defaults; a subtype from another type is dropped.
   function chooseType(next: PresetTemplate) {
-    setForm((previous) => {
-      const keepSubtype = next.subtypes?.some((option) => option.value === previous.subtype)
-      // Keep a term the manager typed; replace the previous type's default (e.g. "1st term" → "Fall").
-      const previousDefault = templates.find((item) => item.institutionType === previous.institutionType)
-        ?.defaultAcademicTerm
-      const keepTerm = termTouched && previous.academicTerm !== '' && previous.academicTerm !== previousDefault
-      return {
-        ...previous,
-        institutionType: next.institutionType,
-        subtype: keepSubtype ? previous.subtype : '',
-        academicTerm: keepTerm ? previous.academicTerm : next.defaultAcademicTerm ?? '',
-        passingScore: String(next.passingScore),
-        absenceThreshold: next.absenceThreshold === null ? '' : String(next.absenceThreshold)
-      }
-    })
+    setForm((previous) => applyTemplate(previous, next, templates, termTouched))
   }
 
   function startEditing() {
@@ -136,12 +155,7 @@ export default function OrganizationPage() {
     setError(null)
   }
 
-  const canContinue =
-    step === 1
-      ? form.institutionType !== ''
-      : step === 2
-        ? form.organizationName.trim().length >= 2 && form.academicTerm.trim() !== ''
-        : true
+  const canContinue = isStepComplete(step, form)
 
   function next(event: FormEvent) {
     event.preventDefault()
@@ -209,198 +223,21 @@ export default function OrganizationPage() {
               : 'Set up your institution in three steps. You can change everything later.'
           }
         >
-          <ol className="mb-6 grid grid-cols-3 gap-2">
-            {STEPS.map((item) => {
-              const state = item.step === step ? 'current' : item.step < step ? 'done' : 'todo'
-              return (
-                <li key={item.step} className="min-w-0">
-                  <button
-                    type="button"
-                    className="flex w-full min-w-0 items-center gap-2 text-left disabled:cursor-not-allowed"
-                    onClick={() => setStep(item.step)}
-                    disabled={item.step > step}
-                  >
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                        state === 'current'
-                          ? 'bg-primary text-white'
-                          : state === 'done'
-                            ? 'bg-primary-100 text-primary-700'
-                            : 'bg-slate-100 text-muted'
-                      }`}
-                    >
-                      {state === 'done' ? '✓' : item.step}
-                    </span>
-                    <span
-                      className={`hidden truncate text-sm sm:block ${
-                        state === 'current' ? 'font-semibold text-ink' : 'text-muted'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </button>
-                  <span className={`mt-2 block h-1 rounded-full ${item.step <= step ? 'bg-primary' : 'bg-slate-100'}`} />
-                </li>
-              )
-            })}
-          </ol>
-          <p className="mb-4 text-sm font-semibold text-ink sm:hidden">
-            Step {step} of 3 · {STEPS[step - 1].label}
-          </p>
+          <StepIndicator step={step} onSelect={setStep} />
 
           <form className="space-y-6" onSubmit={next}>
             {step === 1 && (
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {templates.map((item) => {
-                  const selected = item.institutionType === form.institutionType
-                  return (
-                    <button
-                      key={item.institutionType}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => chooseType(item)}
-                      className={`flex min-w-0 flex-col gap-2 rounded-2xl border p-4 text-left transition ${
-                        selected
-                          ? 'border-primary bg-primary-50 ring-2 ring-primary-100'
-                          : 'border-line bg-white hover:border-primary hover:bg-slate-50'
-                      }`}
-                    >
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="font-semibold text-ink">{item.label}</span>
-                        {selected && <span className="text-sm font-bold text-primary">✓</span>}
-                      </span>
-                      {item.description && <span className="text-sm text-muted">{item.description}</span>}
-                      <span className="mt-auto flex flex-wrap gap-1.5 pt-1">
-                        <Badge tone="blue">{item.reportName}</Badge>
-                        <Badge>Pass {item.passingScore}</Badge>
-                        <Badge>
-                          {item.absenceThreshold === null
-                            ? 'No absence limit'
-                            : `Absence ${absenceText(item.absenceThreshold, item.absenceUnit)}`}
-                        </Badge>
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
+              <TypeStep templates={templates} selectedType={form.institutionType} onChoose={chooseType} />
             )}
-
             {step === 2 && (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Organization name" className="sm:col-span-2">
-                  <input
-                    className="input"
-                    value={form.organizationName}
-                    onChange={(event) => update({ organizationName: event.target.value })}
-                    placeholder="e.g. Atatürk Anadolu Lisesi"
-                    minLength={2}
-                    maxLength={120}
-                    required
-                    autoFocus
-                  />
-                </Field>
-                <Field label="Institution subtype" hint="Optional">
-                  <select className="input" value={form.subtype} onChange={(event) => update({ subtype: event.target.value })}>
-                    <option value="">Not specified</option>
-                    {(template?.subtypes ?? []).map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="City" hint="Optional">
-                  <input
-                    className="input"
-                    value={form.city}
-                    onChange={(event) => update({ city: event.target.value })}
-                    placeholder="e.g. İzmir"
-                    maxLength={60}
-                  />
-                </Field>
-                <Field label="Academic term" hint={template?.termStructure}>
-                  <input
-                    className="input"
-                    value={form.academicTerm}
-                    onChange={(event) => {
-                      setTermTouched(true)
-                      update({ academicTerm: event.target.value })
-                    }}
-                    maxLength={60}
-                    required
-                  />
-                </Field>
-                <Field label="Contact email" hint="Optional">
-                  <input
-                    className="input"
-                    type="email"
-                    value={form.contactEmail}
-                    onChange={(event) => update({ contactEmail: event.target.value })}
-                    placeholder="info@school.edu.tr"
-                    maxLength={120}
-                  />
-                </Field>
-                <Field label="Contact phone" hint="Optional">
-                  <input
-                    className="input"
-                    type="tel"
-                    value={form.contactPhone}
-                    onChange={(event) => update({ contactPhone: event.target.value })}
-                    placeholder="+90 232 000 00 00"
-                    maxLength={30}
-                  />
-                </Field>
-              </div>
+              <DetailsStep
+                form={form}
+                template={template}
+                onChange={update}
+                onTermTouched={() => setTermTouched(true)}
+              />
             )}
-
-            {step === 3 && template && (
-              <div className="grid gap-6 lg:grid-cols-2">
-                <div className="space-y-4">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label="Passing score" hint={`Preset: ${template.passingScore}`}>
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={form.passingScore}
-                        onChange={(event) => update({ passingScore: event.target.value })}
-                        required
-                      />
-                    </Field>
-                    <Field
-                      label={`Absence limit${template.absenceUnit ? ` (${unitLabel(template.absenceUnit)})` : ''}`}
-                      hint="Leave empty for no limit"
-                    >
-                      <input
-                        className="input"
-                        type="number"
-                        min={0}
-                        value={form.absenceThreshold}
-                        onChange={(event) => update({ absenceThreshold: event.target.value })}
-                      />
-                    </Field>
-                  </div>
-                  {template.absenceRule && <Alert kind="info">{template.absenceRule}</Alert>}
-                  <SuggestedWeights template={template} />
-                </div>
-
-                <dl className="space-y-2 rounded-2xl border border-line bg-page p-4 text-sm">
-                  <SummaryRow label="Organization">{form.organizationName.trim() || '—'}</SummaryRow>
-                  <SummaryRow label="Type">{template.label}</SummaryRow>
-                  <SummaryRow label="Subtype">
-                    {template.subtypes?.find((option) => option.value === form.subtype)?.label ?? '—'}
-                  </SummaryRow>
-                  <SummaryRow label="City">{form.city.trim() || '—'}</SummaryRow>
-                  <SummaryRow label="Academic term">{form.academicTerm.trim()}</SummaryRow>
-                  <SummaryRow label="Grade levels">{levelsText(template.gradeLevels)}</SummaryRow>
-                  <SummaryRow label="Grading">
-                    {template.gradingSystem} · {template.gradeScale}
-                  </SummaryRow>
-                  <SummaryRow label="Report">{template.reportName}</SummaryRow>
-                </dl>
-              </div>
-            )}
+            {step === 3 && template && <ReviewStep form={form} template={template} onChange={update} />}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
               <div className="flex gap-2">
@@ -416,7 +253,7 @@ export default function OrganizationPage() {
                 )}
               </div>
               <button type="submit" className="btn-primary" disabled={!canContinue || busy}>
-                {step < 3 ? 'Continue →' : busy ? 'Saving…' : preset ? 'Save changes' : 'Create organization'}
+                {submitLabel(step, busy, preset !== null)}
               </button>
             </div>
           </form>
@@ -424,6 +261,234 @@ export default function OrganizationPage() {
       ) : (
         preset && <OrganizationProfile preset={preset} />
       )}
+    </div>
+  )
+}
+
+type StepState = 'current' | 'done' | 'todo'
+
+const STEP_STYLES: Record<StepState, string> = {
+  current: 'bg-primary text-white',
+  done: 'bg-primary-100 text-primary-700',
+  todo: 'bg-slate-100 text-muted'
+}
+
+function stepState(item: Step, current: Step): StepState {
+  if (item === current) return 'current'
+  return item < current ? 'done' : 'todo'
+}
+
+function StepIndicator({ step, onSelect }: Readonly<{ step: Step; onSelect: (step: Step) => void }>) {
+  return (
+    <>
+      <ol className="mb-6 grid grid-cols-3 gap-2">
+        {STEPS.map((item) => {
+          const state = stepState(item.step, step)
+          return (
+            <li key={item.step} className="min-w-0">
+              <button
+                type="button"
+                className="flex w-full min-w-0 items-center gap-2 text-left disabled:cursor-not-allowed"
+                onClick={() => onSelect(item.step)}
+                disabled={item.step > step}
+              >
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${STEP_STYLES[state]}`}
+                >
+                  {state === 'done' ? '✓' : item.step}
+                </span>
+                <span
+                  className={`hidden truncate text-sm sm:block ${
+                    state === 'current' ? 'font-semibold text-ink' : 'text-muted'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+              <span className={`mt-2 block h-1 rounded-full ${item.step <= step ? 'bg-primary' : 'bg-slate-100'}`} />
+            </li>
+          )
+        })}
+      </ol>
+      <p className="mb-4 text-sm font-semibold text-ink sm:hidden">
+        Step {step} of 3 · {STEPS[step - 1].label}
+      </p>
+    </>
+  )
+}
+
+function TypeStep({
+  templates,
+  selectedType,
+  onChoose
+}: Readonly<{
+  templates: PresetTemplate[]
+  selectedType: string
+  onChoose: (template: PresetTemplate) => void
+}>) {
+  return (
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {templates.map((item) => {
+        const selected = item.institutionType === selectedType
+        return (
+          <button
+            key={item.institutionType}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => onChoose(item)}
+            className={`flex min-w-0 flex-col gap-2 rounded-2xl border p-4 text-left transition ${
+              selected
+                ? 'border-primary bg-primary-50 ring-2 ring-primary-100'
+                : 'border-line bg-white hover:border-primary hover:bg-slate-50'
+            }`}
+          >
+            <span className="flex items-start justify-between gap-2">
+              <span className="font-semibold text-ink">{item.label}</span>
+              {selected && <span className="text-sm font-bold text-primary">✓</span>}
+            </span>
+            {item.description && <span className="text-sm text-muted">{item.description}</span>}
+            <span className="mt-auto flex flex-wrap gap-1.5 pt-1">
+              <Badge tone="blue">{item.reportName}</Badge>
+              <Badge>Pass {item.passingScore}</Badge>
+              <Badge>
+                {item.absenceThreshold === null
+                  ? 'No absence limit'
+                  : `Absence ${absenceText(item.absenceThreshold, item.absenceUnit)}`}
+              </Badge>
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+interface StepProps {
+  form: FormState
+  onChange: (patch: Partial<FormState>) => void
+}
+
+function DetailsStep({
+  form,
+  template,
+  onChange,
+  onTermTouched
+}: Readonly<StepProps & { template: PresetTemplate | null; onTermTouched: () => void }>) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Field label="Organization name" className="sm:col-span-2">
+        <input
+          className="input"
+          value={form.organizationName}
+          onChange={(event) => onChange({ organizationName: event.target.value })}
+          placeholder="e.g. Atatürk Anadolu Lisesi"
+          minLength={2}
+          maxLength={120}
+          required
+        />
+      </Field>
+      <Field label="Institution subtype" hint="Optional">
+        <select className="input" value={form.subtype} onChange={(event) => onChange({ subtype: event.target.value })}>
+          <option value="">Not specified</option>
+          {(template?.subtypes ?? []).map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="City" hint="Optional">
+        <input
+          className="input"
+          value={form.city}
+          onChange={(event) => onChange({ city: event.target.value })}
+          placeholder="e.g. İzmir"
+          maxLength={60}
+        />
+      </Field>
+      <Field label="Academic term" hint={template?.termStructure}>
+        <input
+          className="input"
+          value={form.academicTerm}
+          onChange={(event) => {
+            onTermTouched()
+            onChange({ academicTerm: event.target.value })
+          }}
+          maxLength={60}
+          required
+        />
+      </Field>
+      <Field label="Contact email" hint="Optional">
+        <input
+          className="input"
+          type="email"
+          value={form.contactEmail}
+          onChange={(event) => onChange({ contactEmail: event.target.value })}
+          placeholder="info@school.edu.tr"
+          maxLength={120}
+        />
+      </Field>
+      <Field label="Contact phone" hint="Optional">
+        <input
+          className="input"
+          type="tel"
+          value={form.contactPhone}
+          onChange={(event) => onChange({ contactPhone: event.target.value })}
+          placeholder="+90 232 000 00 00"
+          maxLength={30}
+        />
+      </Field>
+    </div>
+  )
+}
+
+function ReviewStep({ form, template, onChange }: Readonly<StepProps & { template: PresetTemplate }>) {
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Passing score" hint={`Preset: ${template.passingScore}`}>
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={100}
+              value={form.passingScore}
+              onChange={(event) => onChange({ passingScore: event.target.value })}
+              required
+            />
+          </Field>
+          <Field
+            label={template.absenceUnit ? `Absence limit (${unitLabel(template.absenceUnit)})` : 'Absence limit'}
+            hint="Leave empty for no limit"
+          >
+            <input
+              className="input"
+              type="number"
+              min={0}
+              value={form.absenceThreshold}
+              onChange={(event) => onChange({ absenceThreshold: event.target.value })}
+            />
+          </Field>
+        </div>
+        {template.absenceRule && <Alert kind="info">{template.absenceRule}</Alert>}
+        <SuggestedWeights template={template} />
+      </div>
+
+      <dl className="space-y-2 rounded-2xl border border-line bg-page p-4 text-sm">
+        <SummaryRow label="Organization">{form.organizationName.trim() || '—'}</SummaryRow>
+        <SummaryRow label="Type">{template.label}</SummaryRow>
+        <SummaryRow label="Subtype">
+          {template.subtypes?.find((option) => option.value === form.subtype)?.label ?? '—'}
+        </SummaryRow>
+        <SummaryRow label="City">{form.city.trim() || '—'}</SummaryRow>
+        <SummaryRow label="Academic term">{form.academicTerm.trim()}</SummaryRow>
+        <SummaryRow label="Grade levels">{levelsText(template.gradeLevels)}</SummaryRow>
+        <SummaryRow label="Grading">
+          {template.gradingSystem} · {template.gradeScale}
+        </SummaryRow>
+        <SummaryRow label="Report">{template.reportName}</SummaryRow>
+      </dl>
     </div>
   )
 }
