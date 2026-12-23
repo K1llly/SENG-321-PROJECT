@@ -1335,7 +1335,7 @@ components:
         id: { type: string, format: uuid }
         title: { type: string }
         examDate: { type: string, format: date }
-        affectsFinalGrade: { type: boolean }
+        affectsFinalGrade: { type: boolean, description: Re-checked against the current institution type on every read; always false outside COURSES. }
         classroom:
           type: object
           properties:
@@ -1348,7 +1348,7 @@ components:
             name: { type: string }
             wrongPenaltyRatio: { type: integer }
             totalQuestions: { type: integer }
-        participantCount: { type: integer, description: Students with at least one entered section (not part of a student history entry). }
+        participantCount: { type: [integer, 'null'], description: Students with at least one entered section; null for a student caller and absent from a student history entry. }
         createdAt: { type: string, format: date-time }
 
     MockExamSectionResult:

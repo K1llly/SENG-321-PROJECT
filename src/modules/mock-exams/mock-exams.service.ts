@@ -273,12 +273,18 @@ const sessionInclude = {
 
 type SessionRow = Prisma.MockExamSessionGetPayload<{ include: typeof sessionInclude }>;
 
-function toSessionSummary(row: SessionRow, participantCount: number) {
+// affectsFinalGradeAllowed re-applies the impact lock when a session is read, so a session created
+// while the institution was a course stops counting once it becomes a school or university.
+function toSessionSummary(
+  row: SessionRow,
+  participantCount: number | null,
+  affectsFinalGradeAllowed = true
+) {
   return {
     id: row.id,
     title: row.title,
     examDate: toDateOnly(row.examDate),
-    affectsFinalGrade: row.affectsFinalGrade,
+    affectsFinalGrade: row.affectsFinalGrade && affectsFinalGradeAllowed,
     classroom: row.classroom,
     template: {
       id: row.template.id,
@@ -331,7 +337,7 @@ export async function createSession(input: CreateSessionInput, requester: AuthUs
   }
 
   const examDate = new Date(`${input.examDate}T00:00:00.000Z`);
-  if (Number.isNaN(examDate.getTime())) {
+  if (Number.isNaN(examDate.getTime()) || toDateOnly(examDate) !== input.examDate) {
     throw new HttpError(400, "examDate is not a valid date", "VALIDATION_ERROR");
   }
 
@@ -357,8 +363,15 @@ export async function listSessions(query: SessionListQuery, requester: AuthUser)
     include: sessionInclude,
     orderBy: [{ examDate: "desc" }, { createdAt: "desc" }]
   });
+  const { affectsFinalGradeAllowed } = await getMockExamPolicy();
+  // Students do not get class participation figures, in the list or in the detail.
+  if (requester.role === "STUDENT") {
+    return rows.map((row) => toSessionSummary(row, null, affectsFinalGradeAllowed));
+  }
   const counts = await participantCounts(rows.map((row) => row.id));
-  return rows.map((row) => toSessionSummary(row, counts.get(row.id) ?? 0));
+  return rows.map((row) =>
+    toSessionSummary(row, counts.get(row.id) ?? 0, affectsFinalGradeAllowed)
+  );
 }
 
 async function findSessionOrThrow(sessionId: string): Promise<SessionRow> {
@@ -418,7 +431,11 @@ export async function getSession(sessionId: string, requester: AuthUser) {
       totalCorrect: sum((s) => s.correct ?? 0),
       totalWrong: sum((s) => s.wrong ?? 0),
       totalBlank: sum((s) => s.blank ?? 0),
-      totalNet: roundToTwo(sum((s) => s.net ?? 0))
+      totalNet: calculateNet(
+        sum((s) => s.correct ?? 0),
+        sum((s) => s.wrong ?? 0),
+        session.template.wrongPenaltyRatio
+      )
     };
   });
 
@@ -427,7 +444,11 @@ export async function getSession(sessionId: string, requester: AuthUser) {
     values.length > 0 ? roundToTwo(values.reduce((a, b) => a + b, 0) / values.length) : null;
 
   return {
-    ...toSessionSummary(session, participants.length),
+    ...toSessionSummary(
+      session,
+      requester.role === "STUDENT" ? null : participants.length,
+      (await getMockExamPolicy()).affectsFinalGradeAllowed
+    ),
     sections: sections.map((section) => ({
       id: section.id,
       subject: section.subject,
@@ -557,6 +578,7 @@ export async function getStudentResults(studentId: string, requester: AuthUser) 
     orderBy: [{ session: { examDate: "desc" } }, { section: { position: "asc" } }]
   });
 
+  const { affectsFinalGradeAllowed } = await getMockExamPolicy();
   const bySession = new Map<string, typeof rows>();
   for (const row of rows) {
     bySession.set(row.sessionId, [...(bySession.get(row.sessionId) ?? []), row]);
@@ -570,7 +592,7 @@ export async function getStudentResults(studentId: string, requester: AuthUser) 
       id: session.id,
       title: session.title,
       examDate: toDateOnly(session.examDate),
-      affectsFinalGrade: session.affectsFinalGrade,
+      affectsFinalGrade: session.affectsFinalGrade && affectsFinalGradeAllowed,
       classroom: session.classroom,
       template: {
         id: session.template.id,
@@ -590,7 +612,11 @@ export async function getStudentResults(studentId: string, requester: AuthUser) 
       totalCorrect: sum((r) => r.correct),
       totalWrong: sum((r) => r.wrong),
       totalBlank: sum((r) => r.blank),
-      totalNet: roundToTwo(sum((r) => r.net))
+      totalNet: calculateNet(
+        sum((r) => r.correct),
+        sum((r) => r.wrong),
+        session.template.wrongPenaltyRatio
+      )
     };
   });
 
