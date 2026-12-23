@@ -93,8 +93,17 @@ export function Badge({
   tone?: 'slate' | 'green' | 'red' | 'amber' | 'blue'
   children: ReactNode
 }) {
-  return <span className={`badge-${tone}`}>{children}</span>
+  return <span className={BADGE_CLASS[tone]}>{children}</span>
 }
+
+// Full class names so Tailwind keeps them; a template string like `badge-${tone}` is purged.
+const BADGE_CLASS = {
+  slate: 'badge-slate',
+  green: 'badge-green',
+  red: 'badge-red',
+  amber: 'badge-amber',
+  blue: 'badge-blue'
+} as const
 
 export function StatCard({
   label,

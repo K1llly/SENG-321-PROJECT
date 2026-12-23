@@ -82,6 +82,11 @@ model InstitutionPreset {
   academicTerm     String
   passingScore     Float           @default(50)
   absenceThreshold Int?
+  organizationName String?
+  subtype          String?
+  city             String?
+  contactEmail     String?
+  contactPhone     String?
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 

@@ -178,10 +178,11 @@ paths:
     put:
       operationId: updateInstitutionPreset
       tags: [Setup]
-      summary: Create or update the institution preset (US-06, MANAGER)
+      summary: Create or update the organization and its institution preset (US-06, MANAGER)
       description: >-
-        Persists the institution type, academic term, passing score, and absence threshold used by the grading
-        and attendance rules. When passingScore or absenceThreshold is left out, the defaults of the selected
+        Creates the organization on first use and updates it afterwards: name, institution type and subtype,
+        city and contact details, plus the academic term, passing score, and absence threshold used by the
+        grading and attendance rules. When passingScore or absenceThreshold is left out, the defaults of the selected
         institution type's preset are applied (MEB schools 50 / 10 days, university 60 / 4 weeks, courses 50 / none).
       requestBody:
         required: true
@@ -662,15 +663,32 @@ components:
       required: [id, institutionType, academicTerm, passingScore]
       properties:
         id: { type: string, format: uuid }
+        organizationName: { type: [string, 'null'], example: "Atatürk Anadolu Lisesi" }
         institutionType: { $ref: '#/components/schemas/InstitutionType' }
-        academicTerm: { type: string, example: "2026-2027 Fall" }
+        institutionLabel: { type: string, example: "High school (Lise)" }
+        subtype: { type: [string, 'null'], example: "ANATOLIAN" }
+        subtypeLabel: { type: [string, 'null'], example: "Anatolian high school (Anadolu Lisesi)" }
+        city: { type: [string, 'null'], example: "İzmir" }
+        contactEmail: { type: [string, 'null'], format: email }
+        contactPhone: { type: [string, 'null'], example: "+90 232 000 00 00" }
+        academicTerm: { type: string, example: "2026-2027 1st term" }
         passingScore: { type: number, format: float, example: 50 }
         absenceThreshold: { type: [integer, 'null'], example: 10 }
         updatedAt: { type: string, format: date-time }
         gradingSystem: { $ref: '#/components/schemas/GradingSystem' }
         gradeScale: { type: string, example: "0-100" }
         absenceUnit: { type: [string, 'null'], enum: [DAYS, WEEKS, null] }
+        absenceRule: { type: string }
         reportName: { type: string, example: "Karne" }
+        termStructure: { type: string, example: "Two terms per school year (1st and 2nd term)" }
+        gradeLevels:
+          type: array
+          items: { type: string }
+          example: ["Prep", "9", "10", "11", "12"]
+        letterGrades:
+          type: array
+          items:
+            $ref: '#/components/schemas/LetterGrade'
         suggestedExamWeights:
           type: array
           items:
@@ -685,17 +703,47 @@ components:
       required: [institutionType, label, gradingSystem, passingScore, suggestedExamWeights]
       properties:
         institutionType: { $ref: '#/components/schemas/InstitutionType' }
-        label: { type: string, example: "High school (MEB)" }
+        label: { type: string, example: "High school (Lise)" }
+        description: { type: string }
         gradingSystem: { $ref: '#/components/schemas/GradingSystem' }
         gradeScale: { type: string, example: "0-100" }
         passingScore: { type: number, format: float, example: 50 }
         absenceThreshold: { type: [integer, 'null'], example: 10 }
         absenceUnit: { type: [string, 'null'], enum: [DAYS, WEEKS, null] }
+        absenceRule: { type: string }
         reportName: { type: string, example: "Karne" }
+        termStructure: { type: string }
+        defaultAcademicTerm: { type: string, example: "2026-2027 1st term" }
+        gradeLevels:
+          type: array
+          items: { type: string }
+        subtypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PresetSubtype'
+        letterGrades:
+          type: array
+          items:
+            $ref: '#/components/schemas/LetterGrade'
         suggestedExamWeights:
           type: array
           items:
             $ref: '#/components/schemas/ExamConfig'
+
+    PresetSubtype:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string, example: "SCIENCE" }
+        label: { type: string, example: "Science high school (Fen Lisesi)" }
+
+    LetterGrade:
+      type: object
+      required: [letter, minScore, coefficient]
+      properties:
+        letter: { type: string, example: "BA" }
+        minScore: { type: number, example: 85 }
+        coefficient: { type: number, example: 3.5 }
 
     UpdateInstitutionPreset:
       type: object
@@ -705,6 +753,11 @@ components:
         academicTerm: { type: string, example: "2026-2027 Fall" }
         passingScore: { type: number, format: float, minimum: 0, maximum: 100, example: 50, description: "Defaults to the preset value" }
         absenceThreshold: { type: [integer, 'null'], minimum: 0, example: 10, description: "Defaults to the preset value; null means no limit" }
+        organizationName: { type: string, minLength: 2, maxLength: 120, example: "Atatürk Anadolu Lisesi", description: "Kept when left out" }
+        subtype: { type: [string, 'null'], example: "ANATOLIAN", description: "One of the selected preset's subtypes (otherwise 400 INVALID_SUBTYPE); kept when left out" }
+        city: { type: [string, 'null'], maxLength: 60 }
+        contactEmail: { type: [string, 'null'], format: email }
+        contactPhone: { type: [string, 'null'], maxLength: 30 }
 
     ClassRoom:
       type: object
