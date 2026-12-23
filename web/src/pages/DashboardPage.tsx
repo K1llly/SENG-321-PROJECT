@@ -45,7 +45,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Students" value={students.length} hint="active accounts" />
         <StatCard label="Teachers" value={teachers.length} hint="active accounts" />
         <StatCard label="Classes / sections" value={classes.length} hint={`${fullClasses} at full capacity`} />
