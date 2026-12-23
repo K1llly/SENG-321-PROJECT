@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # SonarQube needs the full history for new code and blame data.
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -45,6 +47,30 @@ jobs:
           path: coverage/
           if-no-files-found: warn
           retention-days: 14
+
+      # The scan needs the SONAR_TOKEN secret, which pull requests from forks do not get.
+      # Only these two steps see the token, so install and test scripts cannot read it.
+      - name: Check for the SonarQube token
+        id: sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "$SONAR_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::SONAR_TOKEN is not set, so the SonarQube scan is skipped."
+          fi
+
+      # QM-04, QM-05: fails the job if the Quality Gate fails.
+      - name: SonarQube scan
+        if: ${{ steps.sonar.outputs.enabled == 'true' }}
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.qualitygate.wait=true
 
   web:
     runs-on: ubuntu-latest
