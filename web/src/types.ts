@@ -50,6 +50,7 @@ export interface Enrollment {
   studentId: string
   classroomId: string
   enrolledAt: string
+  student?: { id: string; fullName: string; username: string }
 }
 
 export interface ClassDetail extends ClassRoom {

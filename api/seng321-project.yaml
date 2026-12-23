@@ -836,6 +836,17 @@ components:
         studentId: { type: string, format: uuid }
         classroomId: { type: string, format: uuid }
         enrolledAt: { type: string, format: date-time }
+        student:
+          description: Returned by GET /classes/{classId} so teachers can see who is on the roster.
+          $ref: '#/components/schemas/EnrolledStudent'
+
+    EnrolledStudent:
+      type: object
+      required: [id, fullName, username]
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        username: { type: string }
 
     EnrollStudent:
       type: object
