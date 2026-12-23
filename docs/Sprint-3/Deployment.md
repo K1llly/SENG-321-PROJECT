@@ -18,7 +18,8 @@ The Sprint 3 MVP is deployed as **two Vercel projects** that share one PostgreSQ
 | `ems-web` | React SPA (`web/`, Vite) | `web` | `dist` (static) |
 | `ems-api` | Express API (`src/`, Prisma) as one Vercel Function | repository root (`index.ts`) | serverless function |
 
-The SPA calls the API cross-origin; the API already enables CORS, and
+The SPA calls the API cross-origin; the API only accepts the live web
+origin (set `CORS_ORIGINS` on `ems-api` if the web address changes), and
 `web/src/lib/api.ts` reads `VITE_API_URL` at build time.
 
 ## 1. Database (Neon)

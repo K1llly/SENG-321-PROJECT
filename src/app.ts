@@ -1,5 +1,6 @@
 import cors from "cors";
 import express, { type Express } from "express";
+import { env } from "./config/env";
 import { authRouter, usersRouter } from "./modules/auth/auth.routes";
 import classesRouter from "./modules/classes/classes.routes";
 import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes";
@@ -12,7 +13,7 @@ import { getOpenApiDocument } from "./docs/openapi";
 export function createApp(): Express {
   const app = express();
 
-  app.use(cors());
+  app.use(cors({ origin: env.corsOrigins }));
   app.use(express.json());
 
   app.get("/health", (_req, res) => {
