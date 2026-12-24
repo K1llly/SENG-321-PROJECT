@@ -6,6 +6,7 @@ import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes"
 import attendanceRouter from "./modules/attendance/attendance.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import setupRouter from "./modules/setup/setup.routes";
+import mockExamsRouter, { studentMockExamRouter } from "./modules/mock-exams/mock-exams.routes";
 import swaggerUi from "swagger-ui-express";
 import { getOpenApiDocument } from "./docs/openapi";
 
@@ -46,6 +47,8 @@ export function createApp(): Express {
   app.use("/courses", coursesRouter);
   app.use("/students", studentsRouter);
   app.use(attendanceRouter);
+  app.use("/mock-exams", mockExamsRouter);
+  app.use("/students", studentMockExamRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
