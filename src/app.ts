@@ -1,18 +1,20 @@
 import cors from "cors";
 import express, { type Express } from "express";
+import { env } from "./config/env";
 import { authRouter, usersRouter } from "./modules/auth/auth.routes";
 import classesRouter from "./modules/classes/classes.routes";
 import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes";
 import attendanceRouter from "./modules/attendance/attendance.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import setupRouter from "./modules/setup/setup.routes";
+import mockExamsRouter, { studentMockExamRouter } from "./modules/mock-exams/mock-exams.routes";
 import swaggerUi from "swagger-ui-express";
 import { getOpenApiDocument } from "./docs/openapi";
 
 export function createApp(): Express {
   const app = express();
 
-  app.use(cors());
+  app.use(cors({ origin: env.corsOrigins }));
   app.use(express.json());
 
   app.get("/health", (_req, res) => {
@@ -46,6 +48,8 @@ export function createApp(): Express {
   app.use("/courses", coursesRouter);
   app.use("/students", studentsRouter);
   app.use(attendanceRouter);
+  app.use("/mock-exams", mockExamsRouter);
+  app.use("/students", studentMockExamRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
