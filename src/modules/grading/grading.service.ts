@@ -271,6 +271,39 @@ export async function addGrade(studentId: string, input: AddGradeInput, requeste
   });
 }
 
+interface ConfigScores {
+  regular?: number;
+  makeup?: number;
+}
+
+function groupScoresByConfig(
+  grades: { examConfigId: string; isMakeUp: boolean; score: number }[]
+): Map<string, ConfigScores> {
+  const byConfig = new Map<string, ConfigScores>();
+  for (const grade of grades) {
+    const entry = byConfig.get(grade.examConfigId) ?? {};
+    entry[grade.isMakeUp ? "makeup" : "regular"] = grade.score;
+    byConfig.set(grade.examConfigId, entry);
+  }
+  return byConfig;
+}
+
+// A make-up grade replaces the FINAL grade; other exam types only use the regular grade.
+function effectiveScore(examType: string, scores?: ConfigScores): number | undefined {
+  return (examType === "FINAL" ? scores?.makeup : undefined) ?? scores?.regular;
+}
+
+function courseStatus(
+  complete: boolean,
+  weightedAverage: number | null,
+  passingScore: number
+): ReportStatusValue {
+  if (!complete) {
+    return "PROVISIONAL";
+  }
+  return (weightedAverage ?? 0) >= passingScore ? "PASSED" : "FAILED";
+}
+
 async function computeCourseReport(
   enrollmentId: string,
   course: CourseLike,
@@ -284,17 +317,7 @@ async function computeCourseReport(
     where: { enrollmentId, examConfig: { courseId: course.id } }
   });
 
-  const byConfig = new Map<string, { regular?: number; makeup?: number }>();
-  for (const grade of grades) {
-    const entry = byConfig.get(grade.examConfigId) ?? {};
-    if (grade.isMakeUp) {
-      entry.makeup = grade.score;
-    } else {
-      entry.regular = grade.score;
-    }
-    byConfig.set(grade.examConfigId, entry);
-  }
-
+  const byConfig = groupScoresByConfig(grades);
   let weightedSum = 0;
   let weightOfScored = 0;
   let totalWeight = 0;
@@ -302,40 +325,113 @@ async function computeCourseReport(
 
   for (const config of configs) {
     totalWeight += config.weightPercentage;
-    const entry = byConfig.get(config.id);
-    let effective: number | undefined;
-    if (config.examType === "FINAL" && entry?.makeup !== undefined) {
-      effective = entry.makeup;
-    } else {
-      effective = entry?.regular;
-    }
-
-    if (effective !== undefined) {
-      weightedSum += effective * config.weightPercentage;
-      weightOfScored += config.weightPercentage;
-    } else {
+    const score = effectiveScore(config.examType, byConfig.get(config.id));
+    if (score === undefined) {
       allScored = false;
+    } else {
+      weightedSum += score * config.weightPercentage;
+      weightOfScored += config.weightPercentage;
     }
   }
 
-  const rawAverage = weightOfScored > 0 ? weightedSum / weightOfScored : null;
-  const weightedAverage = rawAverage === null ? null : roundToTwo(rawAverage);
+  const weightedAverage = weightOfScored > 0 ? roundToTwo(weightedSum / weightOfScored) : null;
   const weightsComplete = Math.abs(totalWeight - 100) <= 1e-6;
-
-  let status: ReportStatusValue;
-  if (!weightsComplete || !allScored) {
-    status = "PROVISIONAL";
-  } else {
-    status = (weightedAverage ?? 0) >= passingScore ? "PASSED" : "FAILED";
-  }
 
   return {
     courseId: course.id,
     courseName: course.name,
     ...(weightedAverage !== null ? { weightedAverage } : {}),
     totalWeight,
-    status
+    status: courseStatus(weightsComplete && allScored, weightedAverage, passingScore)
   };
+}
+
+async function getSingleCoursePair(
+  studentId: string,
+  courseId: string,
+  requester: AuthUser
+): Promise<ReportPair> {
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: {
+      id: true,
+      name: true,
+      classroomId: true,
+      classroom: { select: { presetId: true } }
+    }
+  });
+  if (!course) {
+    throw new HttpError(404, "Course not found", "COURSE_NOT_FOUND");
+  }
+
+  if (requester.role === "TEACHER") {
+    const assignment = await prisma.courseTeacher.findUnique({
+      where: { courseId_teacherId: { courseId: course.id, teacherId: requester.id } },
+      select: { courseId: true }
+    });
+    if (!assignment) {
+      throw new HttpError(403, "Teacher is not assigned to this course", "NOT_ASSIGNED");
+    }
+  }
+
+  const enrollment = await prisma.enrollment.findUnique({
+    where: { studentId_classroomId: { studentId, classroomId: course.classroomId } },
+    select: { id: true }
+  });
+  if (!enrollment) {
+    throw new HttpError(404, "Student is not enrolled in this course", "NOT_ENROLLED");
+  }
+
+  return {
+    enrollmentId: enrollment.id,
+    course: { id: course.id, name: course.name },
+    presetId: course.classroom.presetId
+  };
+}
+
+// A teacher only gets the courses they are assigned to; other roles get all of them.
+async function getAllCoursePairs(studentId: string, requester: AuthUser): Promise<ReportPair[]> {
+  const enrollments = await prisma.enrollment.findMany({
+    where: { studentId },
+    select: {
+      id: true,
+      classroom: {
+        select: { presetId: true, courses: { select: { id: true, name: true } } }
+      }
+    }
+  });
+  const pairs = enrollments.flatMap((enrollment) =>
+    enrollment.classroom.courses.map((course) => ({
+      enrollmentId: enrollment.id,
+      course,
+      presetId: enrollment.classroom.presetId
+    }))
+  );
+  if (requester.role !== "TEACHER") {
+    return pairs;
+  }
+
+  const assignments = await prisma.courseTeacher.findMany({
+    where: { teacherId: requester.id },
+    select: { courseId: true }
+  });
+  const assignedCourseIds = new Set(assignments.map((assignment) => assignment.courseId));
+  const assignedPairs = pairs.filter((pair) => assignedCourseIds.has(pair.course.id));
+  if (assignedPairs.length === 0) {
+    throw new HttpError(
+      403,
+      "Teacher is not assigned to any of the student's courses",
+      "NOT_ASSIGNED"
+    );
+  }
+  return assignedPairs;
+}
+
+function overallStatus(courses: CourseReport[]): ReportStatusValue {
+  if (courses.length === 0 || courses.some((course) => course.status === "PROVISIONAL")) {
+    return "PROVISIONAL";
+  }
+  return courses.some((course) => course.status === "FAILED") ? "FAILED" : "PASSED";
 }
 
 export async function getReportCard(
@@ -356,86 +452,9 @@ export async function getReportCard(
   }
 
   const fallbackPassingScore = await getActivePassingScore();
-  const pairs: ReportPair[] = [];
-
-  if (query.courseId) {
-    const course = await prisma.course.findUnique({
-      where: { id: query.courseId },
-      select: {
-        id: true,
-        name: true,
-        classroomId: true,
-        classroom: { select: { presetId: true } }
-      }
-    });
-    if (!course) {
-      throw new HttpError(404, "Course not found", "COURSE_NOT_FOUND");
-    }
-
-    if (requester.role === "TEACHER") {
-      const assignment = await prisma.courseTeacher.findUnique({
-        where: { courseId_teacherId: { courseId: course.id, teacherId: requester.id } },
-        select: { courseId: true }
-      });
-      if (!assignment) {
-        throw new HttpError(403, "Teacher is not assigned to this course", "NOT_ASSIGNED");
-      }
-    }
-
-    const enrollment = await prisma.enrollment.findUnique({
-      where: { studentId_classroomId: { studentId, classroomId: course.classroomId } },
-      select: { id: true }
-    });
-    if (!enrollment) {
-      throw new HttpError(404, "Student is not enrolled in this course", "NOT_ENROLLED");
-    }
-
-    pairs.push({
-      enrollmentId: enrollment.id,
-      course: { id: course.id, name: course.name },
-      presetId: course.classroom.presetId
-    });
-  } else {
-    const enrollments = await prisma.enrollment.findMany({
-      where: { studentId },
-      select: {
-        id: true,
-        classroom: {
-          select: { presetId: true, courses: { select: { id: true, name: true } } }
-        }
-      }
-    });
-
-    let assignedCourseIds: Set<string> | null = null;
-    if (requester.role === "TEACHER") {
-      const assignments = await prisma.courseTeacher.findMany({
-        where: { teacherId: requester.id },
-        select: { courseId: true }
-      });
-      assignedCourseIds = new Set(assignments.map((assignment) => assignment.courseId));
-    }
-
-    for (const enrollment of enrollments) {
-      for (const course of enrollment.classroom.courses) {
-        if (assignedCourseIds && !assignedCourseIds.has(course.id)) {
-          continue;
-        }
-        pairs.push({
-          enrollmentId: enrollment.id,
-          course,
-          presetId: enrollment.classroom.presetId
-        });
-      }
-    }
-
-    if (requester.role === "TEACHER" && pairs.length === 0) {
-      throw new HttpError(
-        403,
-        "Teacher is not assigned to any of the student's courses",
-        "NOT_ASSIGNED"
-      );
-    }
-  }
+  const pairs = query.courseId
+    ? [await getSingleCoursePair(studentId, query.courseId, requester)]
+    : await getAllCoursePairs(studentId, requester);
 
   const presetCache = new Map<string, number>();
   const courses: CourseReport[] = [];
@@ -445,8 +464,7 @@ export async function getReportCard(
   }
 
   if (query.final) {
-    const incomplete = courses.find((course) => Math.abs(course.totalWeight - 100) > 1e-6);
-    if (incomplete) {
+    if (courses.some((course) => Math.abs(course.totalWeight - 100) > 1e-6)) {
       throw new HttpError(
         422,
         "Exam weights do not sum to 100 for a finalized report card",
@@ -461,14 +479,7 @@ export async function getReportCard(
   const finalAverage =
     averages.length > 0 ? roundToTwo(averages.reduce((sum, value) => sum + value, 0) / averages.length) : undefined;
 
-  let status: ReportStatusValue;
-  if (courses.length === 0 || courses.some((course) => course.status === "PROVISIONAL")) {
-    status = "PROVISIONAL";
-  } else if (courses.some((course) => course.status === "FAILED")) {
-    status = "FAILED";
-  } else {
-    status = "PASSED";
-  }
+  const status = overallStatus(courses);
 
   return {
     studentId,
