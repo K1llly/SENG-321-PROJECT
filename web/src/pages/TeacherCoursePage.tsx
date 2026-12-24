@@ -151,10 +151,13 @@ export default function TeacherCoursePage() {
       <Card title="Exam weights" subtitle="Weights must add up to 100% (otherwise 422).">
         <form className="space-y-3" onSubmit={saveWeights}>
           {weights.map((weight, index) => (
-            <div key={`${weight.examType}-${index}`} className="flex flex-wrap items-end gap-3">
+            <div
+              key={`${weight.examType}-${index}`}
+              className="grid grid-cols-[minmax(0,1fr)_4.5rem_2.5rem] items-end gap-2 sm:flex sm:flex-wrap sm:gap-3"
+            >
               <Field label="Exam type">
                 <select
-                  className="input min-w-[160px]"
+                  className="input sm:min-w-[160px]"
                   value={weight.examType}
                   onChange={(event) => updateWeight(index, { examType: event.target.value as ExamType })}
                 >
@@ -167,7 +170,7 @@ export default function TeacherCoursePage() {
               </Field>
               <Field label="Weight %">
                 <input
-                  className="input w-28"
+                  className="input sm:w-28"
                   type="number"
                   min={0}
                   max={100}
@@ -177,11 +180,15 @@ export default function TeacherCoursePage() {
               </Field>
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost px-0 sm:px-4"
+                aria-label="Remove exam type"
                 onClick={() => setWeights((previous) => previous.filter((_, position) => position !== index))}
                 disabled={weights.length === 1}
               >
-                Remove
+                <span className="sm:hidden" aria-hidden>
+                  ✕
+                </span>
+                <span className="hidden sm:inline">Remove</span>
               </button>
             </div>
           ))}
@@ -204,20 +211,20 @@ export default function TeacherCoursePage() {
       </Card>
 
       <Card title="Grade entry" subtitle="Score must be 0–100; only the assigned teacher may grade (403).">
-        <form className="flex flex-wrap items-end gap-3" onSubmit={saveGrade}>
-          <Field label="Student">
-            <select className="input min-w-[180px]" value={gradeStudent} onChange={(event) => setGradeStudent(event.target.value)} required>
+        <form className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap" onSubmit={saveGrade}>
+          <Field label="Student" className="col-span-2">
+            <select className="input sm:min-w-[180px]" value={gradeStudent} onChange={(event) => setGradeStudent(event.target.value)} required>
               <option value="">Select…</option>
               {enrollments.map((enrollment) => (
                 <option key={enrollment.studentId} value={enrollment.studentId}>
-                  Student {shortId(enrollment.studentId)}
+                  {studentLabel(enrollment)}
                 </option>
               ))}
             </select>
           </Field>
           <Field label="Exam type">
             <select
-              className="input min-w-[150px]"
+              className="input sm:min-w-[150px]"
               value={gradeMakeUp ? 'FINAL' : gradeType}
               onChange={(event) => setGradeType(event.target.value as ExamType)}
               disabled={gradeMakeUp}
@@ -231,7 +238,7 @@ export default function TeacherCoursePage() {
           </Field>
           <Field label="Score">
             <input
-              className="input w-24"
+              className="input sm:w-24"
               type="number"
               min={0}
               max={100}
@@ -249,7 +256,7 @@ export default function TeacherCoursePage() {
                 if (event.target.checked) setGradeType('FINAL')
               }}
             />
-            Make-up (FINAL)
+            <span>Make-up (FINAL)</span>
           </label>
           <button type="submit" className="btn-primary" disabled={!gradeStudent}>
             Save grade
@@ -274,7 +281,7 @@ export default function TeacherCoursePage() {
             <Table head={['Student', 'Status']}>
               {enrollments.map((enrollment) => (
                 <tr key={enrollment.studentId}>
-                  <td className="px-3 py-2">Student {shortId(enrollment.studentId)}</td>
+                  <td className="px-3 py-2">{studentLabel(enrollment)}</td>
                   <td className="px-3 py-2">
                     <select
                       className="input w-40"
@@ -304,4 +311,8 @@ export default function TeacherCoursePage() {
       </Card>
     </div>
   )
+}
+
+function studentLabel(enrollment: Enrollment): string {
+  return enrollment.student?.fullName ?? `Student ${shortId(enrollment.studentId)}`
 }

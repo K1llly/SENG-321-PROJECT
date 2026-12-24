@@ -21,7 +21,7 @@ import {
   setTeacherAvailability
 } from "./scheduling.service";
 
-function parseOrThrow<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
+function parseOrThrow<S extends z.ZodType>(schema: S, data: unknown): z.infer<S> {
   const result = schema.safeParse(data);
   if (!result.success) {
     throw new HttpError(400, "Invalid request payload", "VALIDATION_ERROR");

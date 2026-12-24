@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Badge, Card, Empty, Field, Loading } from '../components/ui'
+import { Alert, Badge, Card, Empty, Field } from '../components/ui'
+import { TeacherAvailabilityCard } from '../components/TeacherAvailabilityCard'
+import { TimetableGrid } from '../components/TimetableGrid'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { SCHEDULE_DAYS, SCHEDULE_PERIODS, findSchedulePeriod } from '../lib/schedule'
 import type {
   AutoFillResult,
+  AvailabilityStatus,
   DayOfWeek,
   ScheduleResponse,
   ScheduleSlot
@@ -25,6 +28,11 @@ export default function TimetablePage() {
   const [schedule, setSchedule] = useState<ScheduleResponse | null>(null)
   const [courses, setCourses] = useState<PlannerCourse[]>([])
   const [weeklyHours, setWeeklyHours] = useState<Record<string, string>>({})
+  const [teachers, setTeachers] = useState<Array<{ id: string; fullName: string }>>([])
+  const [availabilityTeacherId, setAvailabilityTeacherId] = useState('')
+  const [availabilityGrid, setAvailabilityGrid] = useState<Record<string, AvailabilityStatus>>({})
+  const [availabilityLoading, setAvailabilityLoading] = useState(false)
+  const [availabilityError, setAvailabilityError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +62,8 @@ export default function TimetablePage() {
         api.users.list('TEACHER'),
         api.classes.list()
       ])
+      setTeachers(teacherList.map((teacher) => ({ id: teacher.id, fullName: teacher.fullName })))
+      setAvailabilityTeacherId((previous) => previous || teacherList[0]?.id || '')
       const teacherNames = new Map(teacherList.map((teacher) => [teacher.id, teacher.fullName]))
       const groups = await Promise.all(
         classList.map(async (classroom) =>
@@ -85,6 +95,39 @@ export default function TimetablePage() {
     void loadSchedule()
     void loadPlanner()
   }, [loadSchedule, loadPlanner])
+
+  useEffect(() => {
+    if (!isManager || !availabilityTeacherId) return
+    let active = true
+    setAvailabilityLoading(true)
+    setAvailabilityError(null)
+    api.availability
+      .get(availabilityTeacherId)
+      .then((data) => {
+        if (!active) return
+        const next: Record<string, AvailabilityStatus> = {}
+        for (const slot of data.slots) {
+          const period = findSchedulePeriod(slot.startTime, slot.endTime)
+          if (period) {
+            next[`${slot.dayOfWeek}:${period.period}`] = slot.status
+          }
+        }
+        setAvailabilityGrid(next)
+      })
+      .catch((cause) => {
+        if (active) {
+          setAvailabilityError(
+            cause instanceof Error ? cause.message : 'Failed to load teacher availability'
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setAvailabilityLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [isManager, availabilityTeacherId])
 
   const byCell = useMemo(() => {
     const map = new Map<string, ScheduleSlot[]>()
@@ -330,6 +373,17 @@ export default function TimetablePage() {
         </div>
       )}
 
+      {isManager && (
+        <TeacherAvailabilityCard
+          teachers={teachers}
+          selectedId={availabilityTeacherId}
+          onSelect={setAvailabilityTeacherId}
+          grid={availabilityGrid}
+          loading={availabilityLoading}
+          error={availabilityError}
+        />
+      )}
+
       {autoFillResult && autoFillResult.unplaced.length > 0 && (
         <Card title="Unplaced blocks" subtitle="The solver keeps going when a block cannot be placed and reports the reason.">
           <ul className="space-y-2 text-sm">
@@ -343,106 +397,15 @@ export default function TimetablePage() {
         </Card>
       )}
 
-      <Card
-        title="Weekly schedule"
-        subtitle={
-          schedule
-            ? `${schedule.planName}${schedule.publishedAt ? ` - published ${new Date(schedule.publishedAt).toLocaleString()}` : ''}`
-            : undefined
-        }
-        actions={
-          schedule ? (
-            <Badge tone={schedule.status === 'PUBLISHED' ? 'green' : 'amber'}>
-              {schedule.status === 'PUBLISHED' ? 'Published' : 'Draft'}
-            </Badge>
-          ) : undefined
-        }
-      >
-        {loading ? (
-          <Loading />
-        ) : !schedule || schedule.slots.length === 0 ? (
-          <Empty>
-            {isManager
-              ? 'No slots yet. Use auto-fill or place a slot manually.'
-              : schedule?.status === 'DRAFT'
-                ? 'The timetable is still a draft. It will appear here after it is published.'
-                : 'No published timetable yet.'}
-          </Empty>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full border-collapse text-xs">
-              <thead>
-                <tr>
-                  <th className="border border-slate-200 bg-slate-50 px-2 py-2 text-slate-500">Period</th>
-                  {SCHEDULE_DAYS.map((day) => (
-                    <th key={day.value} className="border border-slate-200 bg-slate-50 px-2 py-2 text-slate-500">
-                      {day.short}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {SCHEDULE_PERIODS.map((period) => (
-                  <tr key={period.period}>
-                    <td className="whitespace-nowrap border border-slate-200 bg-slate-50 px-2 py-2 text-center font-semibold text-slate-500">
-                      {period.period}
-                      <span className="block text-[10px] font-normal">
-                        {period.startTime}-{period.endTime}
-                      </span>
-                    </td>
-                    {SCHEDULE_DAYS.map((day) => {
-                      const cellSlots = byCell.get(`${day.value}:${period.period}`) ?? []
-                      return (
-                        <td key={`${day.value}-${period.period}`} className="border border-slate-200 p-1 align-top">
-                          {cellSlots.length === 0 ? (
-                            <span className="text-slate-200">-</span>
-                          ) : (
-                            cellSlots.map((slot) => (
-                              <div key={slot.id} className="mb-1 rounded-md border border-slate-200 bg-primary-50 px-2 py-1 last:mb-0">
-                                <p className="font-semibold text-primary-700">
-                                  {slot.courseName ?? 'Untitled course'}
-                                </p>
-                                <p className="text-[11px] text-muted">{slot.classroomName}</p>
-                                <p className="text-[11px] text-muted">
-                                  {slot.teachers.map((teacher) => teacher.fullName).join(', ') || 'No teacher'}
-                                </p>
-                                <div className="mt-1 flex flex-wrap gap-1">
-                                  {slot.isPinned && <Badge tone="amber">Pinned</Badge>}
-                                  {slot.isManualOverride && <Badge tone="slate">Manual</Badge>}
-                                </div>
-                                {isManager && (
-                                  <div className="mt-1 flex flex-wrap gap-1">
-                                    <button
-                                      type="button"
-                                      className="btn-ghost px-2 py-0.5 text-[10px]"
-                                      onClick={() => void handlePin(slot)}
-                                      disabled={busy}
-                                    >
-                                      {slot.isPinned ? 'Unpin' : 'Pin'}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn-ghost px-2 py-0.5 text-[10px] text-red-600"
-                                      onClick={() => void handleDelete(slot)}
-                                      disabled={busy}
-                                    >
-                                      Delete
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
-                            ))
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
+      <TimetableGrid
+        schedule={schedule}
+        loading={loading}
+        isManager={isManager}
+        busy={busy}
+        byCell={byCell}
+        onPin={(slot) => void handlePin(slot)}
+        onDelete={(slot) => void handleDelete(slot)}
+      />
     </div>
   )
 }

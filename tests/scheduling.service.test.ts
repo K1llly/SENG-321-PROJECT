@@ -16,6 +16,7 @@ const prismaMock = vi.hoisted(() => ({
   course: { findMany: vi.fn(), findUnique: vi.fn() },
   user: { findFirst: vi.fn() },
   enrollment: { findMany: vi.fn() },
+  $executeRaw: vi.fn(),
   $transaction: vi.fn()
 }));
 
@@ -271,6 +272,34 @@ describe("autoFillSchedule", () => {
     });
   });
 
+  it("subtracts pinned hours from the course before placing remaining blocks", async () => {
+    prismaMock.course.findMany.mockResolvedValue([course]);
+    const pinnedRow = { ...slotRow, isPinned: true };
+    prismaMock.scheduleSlot.findMany.mockResolvedValue([
+      pinnedRow,
+      { ...pinnedRow, id: "slot-pinned-2", startTime: "08:45", endTime: "09:30" }
+    ]);
+
+    const result = await autoFillSchedule(manager, {
+      courses: [{ courseId: "course-1", weeklyHours: 2 }]
+    });
+
+    expect(result.placedCount).toBe(0);
+    expect(prismaMock.scheduleSlot.createMany).not.toHaveBeenCalled();
+  });
+
+  it("places only the remaining hours when one period is pinned", async () => {
+    prismaMock.course.findMany.mockResolvedValue([course]);
+    prismaMock.scheduleSlot.findMany.mockResolvedValue([{ ...slotRow, isPinned: true }]);
+
+    const result = await autoFillSchedule(manager, {
+      courses: [{ courseId: "course-1", weeklyHours: 2 }]
+    });
+
+    expect(result.placedCount).toBe(1);
+    expect(prismaMock.scheduleSlot.createMany).toHaveBeenCalledTimes(1);
+  });
+
   it("reports unplaced blocks when a teacher is unavailable all week", async () => {
     prismaMock.course.findMany.mockResolvedValue([course]);
     const days = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"] as const;
@@ -417,15 +446,15 @@ describe("manual schedule slots", () => {
 
 describe("publishSchedule", () => {
   it("rejects an empty schedule", async () => {
-    prismaMock.scheduleSlot.count.mockResolvedValue(0);
+    prismaMock.scheduleSlot.findMany.mockResolvedValue([]);
     await expect(publishSchedule(manager)).rejects.toMatchObject({
       status: 400,
       code: "EMPTY_SCHEDULE"
     });
   });
 
-  it("publishes a non-empty schedule", async () => {
-    prismaMock.scheduleSlot.count.mockResolvedValue(3);
+  it("publishes a non-empty conflict-free schedule", async () => {
+    prismaMock.scheduleSlot.findMany.mockResolvedValue([slotRow]);
     prismaMock.schedulePlan.update.mockResolvedValue({
       ...plan,
       status: "PUBLISHED",
@@ -433,7 +462,19 @@ describe("publishSchedule", () => {
     });
 
     const result = await publishSchedule(manager);
-    expect(result).toMatchObject({ planId: "plan-1", status: "PUBLISHED", slotCount: 3 });
+    expect(result).toMatchObject({ planId: "plan-1", status: "PUBLISHED", slotCount: 1 });
+  });
+
+  it("rejects a schedule with newly introduced conflicts", async () => {
+    prismaMock.scheduleSlot.findMany.mockResolvedValue([
+      slotRow,
+      { ...slotRow, id: "slot-conflict", course: { ...slotRow.course, id: "course-2" } }
+    ]);
+
+    await expect(publishSchedule(manager)).rejects.toMatchObject({
+      status: 409,
+      code: "SCHEDULE_CONFLICT"
+    });
   });
 
   it("rejects non-managers", async () => {

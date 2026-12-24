@@ -1,25 +1,19 @@
 import { useEffect, useState } from 'react'
 import { Alert, Card, Loading } from '../components/ui'
 import { api } from '../lib/api'
-import { SCHEDULE_DAYS, SCHEDULE_PERIODS, findSchedulePeriod } from '../lib/schedule'
+import {
+  AVAILABILITY_LABELS,
+  AVAILABILITY_STYLES,
+  SCHEDULE_DAYS,
+  SCHEDULE_PERIODS,
+  findSchedulePeriod
+} from '../lib/schedule'
 import type { AvailabilityStatus } from '../types'
 
 const CYCLE: Record<AvailabilityStatus, AvailabilityStatus> = {
   AVAILABLE: 'PREFER_NOT',
   PREFER_NOT: 'UNAVAILABLE',
   UNAVAILABLE: 'AVAILABLE'
-}
-
-const LABELS: Record<AvailabilityStatus, string> = {
-  AVAILABLE: 'Available',
-  PREFER_NOT: 'Prefer not',
-  UNAVAILABLE: 'Unavailable'
-}
-
-const STYLES: Record<AvailabilityStatus, string> = {
-  AVAILABLE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  PREFER_NOT: 'bg-amber-50 text-amber-700 border-amber-200',
-  UNAVAILABLE: 'bg-red-50 text-red-700 border-red-200'
 }
 
 export default function AvailabilityPage() {
@@ -134,11 +128,11 @@ export default function AvailabilityPage() {
                         <td key={`${day.value}-${period.period}`} className="border border-slate-200 p-1">
                           <button
                             type="button"
-                            title={`${day.label} ${period.startTime}-${period.endTime}: ${LABELS[status]}`}
+                            title={`${day.label} ${period.startTime}-${period.endTime}: ${AVAILABILITY_LABELS[status]}`}
                             onClick={() => cycle(day.value, period.period)}
-                            className={`h-8 w-full rounded-md border text-[10px] font-semibold ${STYLES[status]}`}
+                            className={`h-8 w-full rounded-md border text-[10px] font-semibold ${AVAILABILITY_STYLES[status]}`}
                           >
-                            {LABELS[status]}
+                            {AVAILABILITY_LABELS[status]}
                           </button>
                         </td>
                       )

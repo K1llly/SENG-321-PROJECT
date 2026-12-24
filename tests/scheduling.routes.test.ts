@@ -18,6 +18,7 @@ const prismaMock = vi.hoisted(() => ({
   course: { findMany: vi.fn(), findUnique: vi.fn() },
   user: { findFirst: vi.fn() },
   enrollment: { findMany: vi.fn() },
+  $executeRaw: vi.fn(),
   $transaction: vi.fn()
 }));
 
@@ -168,7 +169,16 @@ describe("scheduling routes", () => {
   });
 
   it("publishes a non-empty schedule", async () => {
-    prismaMock.scheduleSlot.count.mockResolvedValue(2);
+    prismaMock.scheduleSlot.findMany.mockResolvedValue([
+      slotRow,
+      {
+        ...slotRow,
+        id: "slot-2",
+        startTime: "08:45",
+        endTime: "09:30",
+        course: { ...slotRow.course, id: courseId }
+      }
+    ]);
     prismaMock.schedulePlan.update.mockResolvedValue({
       ...plan,
       status: "PUBLISHED",

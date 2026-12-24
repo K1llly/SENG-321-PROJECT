@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error";
 import type { AuthUser } from "../../types/auth";
 import { DAILY_PERIOD_COUNT, findSchedulePeriod, periodByNumber, SCHEDULE_DAYS } from "./scheduling.grid";
-import { autoSchedule, splitHours, validatePlacement, type PlacedSlot, type SchedulerBlock } from "./scheduling.scheduler";
+import { autoSchedule, splitHours, validatePlacement, type PlacedSlot, type SchedulerBlock, type SchedulerResult } from "./scheduling.scheduler";
 import type {
   AutoFillInput,
   AvailabilitySlotInput,
@@ -233,21 +233,22 @@ export async function getSchedule(requester: AuthUser) {
   };
 }
 
-export async function autoFillSchedule(requester: AuthUser, input: AutoFillInput) {
-  assertManager(requester);
-  const courses = await prisma.course.findMany({
-    include: { teachers: { select: { teacherId: true } } },
-    orderBy: { createdAt: "asc" }
-  });
-  const configMap = new Map<string, { weeklyHours?: number; blocks?: number[] }>();
+type CourseForScheduling = {
+  id: string;
+  name: string;
+  classroomId: string;
+  teachers: { teacherId: string }[];
+};
+
+type CourseConfig = { weeklyHours?: number; blocks?: number[] };
+
+function buildConfigMap(input: AutoFillInput, courses: CourseForScheduling[]): Map<string, CourseConfig> {
+  const configMap = new Map<string, CourseConfig>();
   for (const config of input.courses ?? []) {
     if (configMap.has(config.courseId)) {
       throw new HttpError(400, "Duplicate course configuration", "DUPLICATE_COURSE_CONFIG");
     }
-    configMap.set(config.courseId, {
-      weeklyHours: config.weeklyHours,
-      blocks: config.blocks
-    });
+    configMap.set(config.courseId, { weeklyHours: config.weeklyHours, blocks: config.blocks });
   }
   const knownCourseIds = new Set(courses.map((course) => course.id));
   for (const courseId of configMap.keys()) {
@@ -255,20 +256,89 @@ export async function autoFillSchedule(requester: AuthUser, input: AutoFillInput
       throw new HttpError(404, "Course not found", "COURSE_NOT_FOUND");
     }
   }
+  return configMap;
+}
 
+function availabilityFromRows(
+  rows: Array<{
+    teacherId: string;
+    dayOfWeek: DayOfWeek;
+    startTime: string;
+    endTime: string;
+    status: AvailabilityStatus;
+  }>
+): Record<string, AvailabilityStatus> {
+  const availability: Record<string, AvailabilityStatus> = {};
+  for (const row of rows) {
+    const period = findSchedulePeriod(row.startTime, row.endTime);
+    if (period) {
+      availability[`${row.teacherId}:${row.dayOfWeek}:${period.period}`] = row.status;
+    }
+  }
+  return availability;
+}
+
+function buildPinnedSlots(rows: ScheduleSlotWithRelations[]): PlacedSlot[] {
+  const pinned: PlacedSlot[] = [];
+  for (const row of rows) {
+    const period = findSchedulePeriod(row.startTime, row.endTime);
+    if (!period) {
+      throw new HttpError(400, "A pinned slot uses an invalid time period", "INVALID_PINNED_SLOT");
+    }
+    pinned.push({
+      blockId: `pinned:${row.id}`,
+      classroomId: row.classroomId,
+      courseId: row.courseId ?? "",
+      teacherIds: row.course?.teachers.map((assignment) => assignment.teacher.id) ?? [],
+      roomId: row.classroomId,
+      dayOfWeek: row.dayOfWeek,
+      period: period.period,
+      groupKey: row.courseId ?? undefined
+    });
+  }
+  return pinned;
+}
+
+function countPinnedHours(rows: ScheduleSlotWithRelations[]): Map<string, number> {
+  const map = new Map<string, number>();
+  for (const row of rows) {
+    if (row.courseId) {
+      map.set(row.courseId, (map.get(row.courseId) ?? 0) + 1);
+    }
+  }
+  return map;
+}
+
+function resolvePattern(
+  config: CourseConfig | undefined,
+  blocksSum: number,
+  remainingHours: number
+): number[] {
+  if (remainingHours === 0) {
+    return [];
+  }
+  if (config?.blocks && blocksSum === remainingHours) {
+    return config.blocks;
+  }
+  return splitHours(remainingHours);
+}
+
+function buildSchedulerBlocks(
+  courses: CourseForScheduling[],
+  configMap: Map<string, CourseConfig>,
+  pinnedHoursByCourse: Map<string, number>
+): SchedulerBlock[] {
   const blocks: SchedulerBlock[] = [];
   for (const course of courses) {
     const config = configMap.get(course.id);
     const blocksSum = (config?.blocks ?? []).reduce((total, hours) => total + hours, 0);
     const weeklyHours = config?.weeklyHours ?? (config?.blocks ? blocksSum : 2);
-    const pattern = config?.blocks ?? splitHours(weeklyHours);
-    if (pattern.reduce((total, hours) => total + hours, 0) !== weeklyHours) {
-      throw new HttpError(
-        400,
-        "Block pattern must sum to weeklyHours",
-        "INVALID_BLOCK_PATTERN"
-      );
+    if (config?.blocks && blocksSum !== weeklyHours) {
+      throw new HttpError(400, "Block pattern must sum to weeklyHours", "INVALID_BLOCK_PATTERN");
     }
+    const pinnedHours = pinnedHoursByCourse.get(course.id) ?? 0;
+    const remainingHours = Math.max(0, weeklyHours - pinnedHours);
+    const pattern = resolvePattern(config, blocksSum, remainingHours);
     pattern.forEach((hours, index) => {
       blocks.push({
         id: `${course.id}#${index}`,
@@ -282,58 +352,12 @@ export async function autoFillSchedule(requester: AuthUser, input: AutoFillInput
       });
     });
   }
+  return blocks;
+}
 
-  const plan = await ensurePlan();
-  const [availabilityRows, pinnedRows] = await Promise.all([
-    prisma.teacherAvailability.findMany(),
-    prisma.scheduleSlot.findMany({
-      where: { planId: plan.id, isPinned: true },
-      include: slotInclude
-    })
-  ]);
-
-  const availability: Record<string, AvailabilityStatus> = {};
-  for (const row of availabilityRows) {
-    const period = findSchedulePeriod(row.startTime, row.endTime);
-    if (period) {
-      availability[`${row.teacherId}:${row.dayOfWeek}:${period.period}`] = row.status;
-    }
-  }
-
-  const pinned: PlacedSlot[] = [];
-  for (const row of pinnedRows) {
-    const period = findSchedulePeriod(row.startTime, row.endTime);
-    if (!period) {
-      throw new HttpError(
-        400,
-        "A pinned slot uses an invalid time period",
-        "INVALID_PINNED_SLOT"
-      );
-    }
-    pinned.push({
-      blockId: `pinned:${row.id}`,
-      classroomId: row.classroomId,
-      courseId: row.courseId ?? "",
-      teacherIds:
-        row.course?.teachers.map((assignment) => assignment.teacher.id) ?? [],
-      roomId: row.classroomId,
-      dayOfWeek: row.dayOfWeek,
-      period: period.period
-    });
-  }
-
-  const result = autoSchedule({
-    dailyPeriodCount: DAILY_PERIOD_COUNT,
-    days: SCHEDULE_DAYS,
-    blocks,
-    availability,
-    pinned
-  });
-
+async function persistAutoFill(planId: string, result: SchedulerResult): Promise<void> {
   await prisma.$transaction(async (tx) => {
-    await tx.scheduleSlot.deleteMany({
-      where: { planId: plan.id, isPinned: false }
-    });
+    await tx.scheduleSlot.deleteMany({ where: { planId, isPinned: false } });
     if (result.placed.length > 0) {
       await tx.scheduleSlot.createMany({
         data: result.placed.map((slot) => {
@@ -342,7 +366,7 @@ export async function autoFillSchedule(requester: AuthUser, input: AutoFillInput
             throw new HttpError(500, "Invalid schedule period", "INVALID_SCHEDULE_PERIOD");
           }
           return {
-            planId: plan.id,
+            planId,
             classroomId: slot.classroomId,
             courseId: slot.courseId,
             dayOfWeek: slot.dayOfWeek,
@@ -355,11 +379,13 @@ export async function autoFillSchedule(requester: AuthUser, input: AutoFillInput
       });
     }
     await tx.schedulePlan.update({
-      where: { id: plan.id },
+      where: { id: planId },
       data: { status: "DRAFT", publishedAt: null }
     });
   });
+}
 
+function autoFillResponse(plan: { id: string; name: string }, result: SchedulerResult) {
   return {
     planId: plan.id,
     planName: plan.name,
@@ -378,6 +404,33 @@ export async function autoFillSchedule(requester: AuthUser, input: AutoFillInput
     }),
     unplaced: result.unplaced
   };
+}
+
+export async function autoFillSchedule(requester: AuthUser, input: AutoFillInput) {
+  assertManager(requester);
+  const courses = await prisma.course.findMany({
+    include: { teachers: { select: { teacherId: true } } },
+    orderBy: { createdAt: "asc" }
+  });
+  const configMap = buildConfigMap(input, courses);
+  const plan = await ensurePlan();
+  const [availabilityRows, pinnedRows] = await Promise.all([
+    prisma.teacherAvailability.findMany(),
+    prisma.scheduleSlot.findMany({
+      where: { planId: plan.id, isPinned: true },
+      include: slotInclude
+    })
+  ]);
+  const blocks = buildSchedulerBlocks(courses, configMap, countPinnedHours(pinnedRows));
+  const result = autoSchedule({
+    dailyPeriodCount: DAILY_PERIOD_COUNT,
+    days: SCHEDULE_DAYS,
+    blocks,
+    availability: availabilityFromRows(availabilityRows),
+    pinned: buildPinnedSlots(pinnedRows)
+  });
+  await persistAutoFill(plan.id, result);
+  return autoFillResponse(plan, result);
 }
 
 function conflictSlots(rows: ConflictSlot[]): PlacedSlot[] {
@@ -423,26 +476,6 @@ export async function createScheduleSlot(
   }
 
   const plan = await ensurePlan();
-  const [existingRows, availabilityRows] = await Promise.all([
-    prisma.scheduleSlot.findMany({
-      where: { planId: plan.id },
-      include: slotIncludeForConflicts
-    }),
-    course.teachers.length > 0
-      ? prisma.teacherAvailability.findMany({
-          where: { teacherId: { in: course.teachers.map((teacher) => teacher.teacherId) } }
-        })
-      : Promise.resolve([])
-  ]);
-  const availability: Record<string, AvailabilityStatus> = {};
-  for (const row of availabilityRows) {
-    const availabilityPeriod = findSchedulePeriod(row.startTime, row.endTime);
-    if (availabilityPeriod) {
-      availability[`${row.teacherId}:${row.dayOfWeek}:${availabilityPeriod.period}`] =
-        row.status;
-    }
-  }
-
   const teacherIds = course.teachers.map((teacher) => teacher.teacherId);
   const candidate: PlacedSlot = {
     blockId: "manual",
@@ -453,19 +486,34 @@ export async function createScheduleSlot(
     dayOfWeek: input.dayOfWeek,
     period: period.period
   };
-  const conflicts = validatePlacement(candidate, conflictSlots(existingRows), {
-    hours: 1,
-    availability
-  });
-  if (conflicts.length > 0) {
-    throw new HttpError(
-      409,
-      `Slot conflicts with the existing schedule: ${conflicts.join(", ")}`,
-      "SCHEDULE_CONFLICT"
-    );
-  }
 
+  // Serialize manual placement so two concurrent requests cannot both pass the
+  // conflict check for the same teacher, class or period.
   const created = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('schedule-slot')::bigint)`;
+    const [existingRows, availabilityRows] = await Promise.all([
+      tx.scheduleSlot.findMany({
+        where: { planId: plan.id },
+        include: slotIncludeForConflicts
+      }),
+      teacherIds.length > 0
+        ? tx.teacherAvailability.findMany({
+            where: { teacherId: { in: teacherIds } }
+          })
+        : Promise.resolve([])
+    ]);
+    const conflicts = validatePlacement(candidate, conflictSlots(existingRows), {
+      hours: 1,
+      availability: availabilityFromRows(availabilityRows)
+    });
+    if (conflicts.length > 0) {
+      throw new HttpError(
+        409,
+        `Slot conflicts with the existing schedule: ${conflicts.join(", ")}`,
+        "SCHEDULE_CONFLICT"
+      );
+    }
+
     const slot = await tx.scheduleSlot.create({
       data: {
         planId: plan.id,
@@ -528,12 +576,50 @@ export async function deleteScheduleSlot(requester: AuthUser, slotId: string) {
   return { id: slotId, deleted: true };
 }
 
+function findScheduleConflicts(rows: ScheduleSlotWithRelations[]): string[] {
+  const placed: PlacedSlot[] = [];
+  for (const row of rows) {
+    const period = findSchedulePeriod(row.startTime, row.endTime);
+    if (!period) {
+      throw new HttpError(400, "A schedule slot uses an invalid time period", "INVALID_SLOT_TIME");
+    }
+    placed.push({
+      blockId: row.id,
+      classroomId: row.classroomId,
+      courseId: row.courseId ?? "",
+      teacherIds: row.course?.teachers.map((assignment) => assignment.teacher.id) ?? [],
+      roomId: row.classroomId,
+      dayOfWeek: row.dayOfWeek,
+      period: period.period
+    });
+  }
+
+  const conflicts: string[] = [];
+  for (let index = 0; index < placed.length; index += 1) {
+    const candidate = placed[index] as PlacedSlot;
+    const others = placed.filter((_, otherIndex) => otherIndex !== index);
+    conflicts.push(...validatePlacement(candidate, others, { hours: 1 }));
+  }
+  return [...new Set(conflicts)];
+}
+
 export async function publishSchedule(requester: AuthUser) {
   assertManager(requester);
   const plan = await ensurePlan();
-  const slotCount = await prisma.scheduleSlot.count({ where: { planId: plan.id } });
-  if (slotCount === 0) {
+  const slots = await prisma.scheduleSlot.findMany({
+    where: { planId: plan.id },
+    include: slotInclude
+  });
+  if (slots.length === 0) {
     throw new HttpError(400, "An empty schedule cannot be published", "EMPTY_SCHEDULE");
+  }
+  const conflicts = findScheduleConflicts(slots);
+  if (conflicts.length > 0) {
+    throw new HttpError(
+      409,
+      `Schedule conflicts must be resolved before publishing: ${conflicts.join(", ")}`,
+      "SCHEDULE_CONFLICT"
+    );
   }
   const updated = await prisma.schedulePlan.update({
     where: { id: plan.id },
@@ -543,6 +629,6 @@ export async function publishSchedule(requester: AuthUser) {
     planId: updated.id,
     status: updated.status,
     publishedAt: updated.publishedAt,
-    slotCount
+    slotCount: slots.length
   };
 }

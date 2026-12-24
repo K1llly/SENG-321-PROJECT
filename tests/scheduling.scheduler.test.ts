@@ -106,6 +106,42 @@ describe("US-05 hybrid auto-scheduler", () => {
     ]);
   });
 
+  it("keeps a new block on another day when the same course has a pinned slot", () => {
+    const pinned: PlacedSlot[] = [
+      {
+        blockId: "pinned",
+        classroomId: "class-1",
+        courseId: "course-1",
+        teacherIds: ["t1"],
+        roomId: "room-1",
+        dayOfWeek: Day("MONDAY"),
+        period: 1,
+        groupKey: "course-1"
+      }
+    ];
+
+    const result = autoSchedule({
+      dailyPeriodCount: 2,
+      days: [Day("MONDAY"), Day("TUESDAY")],
+      pinned,
+      blocks: [
+        block({
+          id: "new",
+          classroomId: "class-1",
+          courseId: "course-1",
+          teacherIds: ["t1"],
+          roomId: "room-1",
+          hours: 1,
+          groupKey: "course-1"
+        })
+      ]
+    });
+
+    expect(result.placed).toEqual([
+      expect.objectContaining({ blockId: "new", dayOfWeek: "TUESDAY", period: 1 })
+    ]);
+  });
+
   it("distributes blocks of the same course across different days", () => {
     const result = autoSchedule({
       dailyPeriodCount: 7,

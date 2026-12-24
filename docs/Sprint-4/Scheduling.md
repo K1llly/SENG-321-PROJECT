@@ -29,16 +29,16 @@ Times are stored in the existing `TeacherAvailability` and `ScheduleSlot` string
 ## API behavior
 
 - **Availability:** `GET/PUT /teachers/me/availability` (TEACHER) and `GET/PUT /teachers/{teacherId}/availability` (MANAGER; same teacher may read own).
-- **Manual placement:** `POST /schedule/slots` checks class, teacher, room and unavailable-period conflicts; a conflict returns `409 SCHEDULE_CONFLICT`.
-- **Pinning:** `PATCH /schedule/slots/{slotId}/pin`; pinned slots are hard locks preserved by auto-fill.
+- **Manual placement:** `POST /schedule/slots` checks class, teacher, room and unavailable-period conflicts; a conflict returns `409 SCHEDULE_CONFLICT`. Concurrent slot requests are serialized with a PostgreSQL advisory transaction lock.
+- **Pinning:** `PATCH /schedule/slots/{slotId}/pin`; pinned slots are hard locks preserved by auto-fill. Pinned hours are subtracted from the course's weekly hours before auto-fill, and a new block never lands on the same day as a pinned slot of the same course.
 - **Auto-fill:** `POST /schedule/auto-fill` accepts optional per-course `weeklyHours` / `blocks`; the solver uses DFS backtracking and returns unplaced blocks with a reason (`INSUFFICIENT_TEACHER_AVAILABILITY`, `NO_CONTIGUOUS_FREE_SLOT`, `INVALID_BLOCK`) instead of failing.
-- **Publish:** `POST /schedule/publish` marks the plan `PUBLISHED`. Managers see draft slots; teachers and students only see published slots scoped to their courses / enrolled classes.
+- **Publish:** `POST /schedule/publish` re-checks the plan for class, teacher and room conflicts before marking it `PUBLISHED`. Managers see draft slots; teachers and students only see published slots scoped to their courses / enrolled classes.
 - **Role scoping:** teacher schedule = courses assigned through `CourseTeacher`; student schedule = classes with an `Enrollment`; any mutation resets the plan to `DRAFT`.
 
 ## UI flow
 
 1. **Teacher:** `Availability` cycles each cell between Available / Prefer not / Unavailable and saves (40 slots).
-2. **Manager:** `Timetable` shows weekly hours per course, runs auto-fill, adds manual slots (with optional pin), pins/unpins or deletes slots, reviews unplaced blocks, and publishes.
+2. **Manager:** `Timetable` shows weekly hours per course, runs auto-fill, adds manual slots (with optional pin), pins/unpins or deletes slots, reviews unplaced blocks, views the selected teacher's availability grid, and publishes.
 3. **Teacher/Student:** `Timetable` is read-only and shows only the published schedule.
 
 ## Tests

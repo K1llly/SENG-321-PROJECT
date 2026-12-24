@@ -21,6 +21,8 @@ export interface PlacedSlot {
   roomId?: string | null;
   dayOfWeek: DayOfWeek;
   period: number;
+  /** Course id shared by blocks so pinned slots also reserve their day. */
+  groupKey?: string;
 }
 
 export type UnplacedReason =
@@ -112,7 +114,7 @@ function resetState(state: SlotState, pinned: PlacedSlot[]): void {
   state.teacherKeys.clear();
   state.roomKeys.clear();
   state.groupDayKeys.clear();
-  pinned.forEach((slot) => occupy(state, slot));
+  pinned.forEach((slot) => occupy(state, slot, slot.groupKey));
 }
 
 function materialsFor(block: SchedulerBlock, day: DayOfWeek, start: number): PlacedSlot[] {
@@ -263,7 +265,7 @@ export function autoSchedule(request: SchedulerRequest): SchedulerResult {
   const maxNodes = request.maxSearchNodes ?? 50_000;
   const pinned = request.pinned ?? [];
   const state = createEmptyState();
-  pinned.forEach((slot) => occupy(state, slot));
+  pinned.forEach((slot) => occupy(state, slot, slot.groupKey));
 
   const blocks = [...request.blocks].sort(
     (a, b) =>
@@ -328,44 +330,52 @@ export function autoSchedule(request: SchedulerRequest): SchedulerResult {
   return { placed, unplaced };
 }
 
+function availabilityConflicts(
+  candidate: PlacedSlot,
+  hours: number,
+  availability: Record<string, AvailabilityStatus>
+): string[] {
+  const conflicts: string[] = [];
+  for (let offset = 0; offset < hours; offset += 1) {
+    const period = candidate.period + offset;
+    for (const teacherId of candidate.teacherIds) {
+      if (availability[teacherSlotKey(teacherId, candidate.dayOfWeek, period)] === "UNAVAILABLE") {
+        conflicts.push("TEACHER_UNAVAILABLE");
+      }
+    }
+  }
+  return conflicts;
+}
+
+function slotConflicts(candidate: PlacedSlot, slot: PlacedSlot, hours: number): string[] {
+  const overlapsDay = slot.dayOfWeek === candidate.dayOfWeek;
+  const overlapsPeriod = slot.period >= candidate.period && slot.period < candidate.period + hours;
+  if (!overlapsDay || !overlapsPeriod) {
+    return [];
+  }
+  const conflicts: string[] = [];
+  if (slot.classroomId === candidate.classroomId) {
+    conflicts.push("CLASS_CONFLICT");
+  }
+  if (slot.teacherIds.some((teacherId) => candidate.teacherIds.includes(teacherId))) {
+    conflicts.push("TEACHER_CONFLICT");
+  }
+  if (candidate.roomId && slot.roomId && slot.roomId === candidate.roomId) {
+    conflicts.push("ROOM_CONFLICT");
+  }
+  return conflicts;
+}
+
 export function validatePlacement(
   candidate: PlacedSlot,
   existing: PlacedSlot[],
   options: { hours?: number; availability?: Record<string, AvailabilityStatus> } = {}
 ): string[] {
-  const conflicts: string[] = [];
   const hours = Math.max(1, Math.trunc(options.hours ?? 1));
-  const availability = options.availability ?? {};
-
-  for (let offset = 0; offset < hours; offset += 1) {
-    const period = candidate.period + offset;
-    for (const teacherId of candidate.teacherIds) {
-      if (
-        availability[teacherSlotKey(teacherId, candidate.dayOfWeek, period)] ===
-        "UNAVAILABLE"
-      ) {
-        conflicts.push("TEACHER_UNAVAILABLE");
-      }
-    }
-    for (const slot of existing) {
-      if (slot.dayOfWeek !== candidate.dayOfWeek) {
-        continue;
-      }
-      if (slot.period < candidate.period || slot.period >= candidate.period + hours) {
-        continue;
-      }
-      if (slot.classroomId === candidate.classroomId) {
-        conflicts.push("CLASS_CONFLICT");
-      }
-      if (slot.teacherIds.some((teacherId) => candidate.teacherIds.includes(teacherId))) {
-        conflicts.push("TEACHER_CONFLICT");
-      }
-      if (candidate.roomId && slot.roomId && slot.roomId === candidate.roomId) {
-        conflicts.push("ROOM_CONFLICT");
-      }
-    }
+  const conflicts = availabilityConflicts(candidate, hours, options.availability ?? {});
+  for (const slot of existing) {
+    conflicts.push(...slotConflicts(candidate, slot, hours));
   }
-
   return [...new Set(conflicts)];
 }
 

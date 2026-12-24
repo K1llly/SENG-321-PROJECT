@@ -21,6 +21,9 @@ import type {
   User
 } from '../types'
 
+/** Dispatched on window after the organization (institution preset) is saved. */
+export const PRESET_UPDATED_EVENT = 'ems:preset-updated'
+
 const BASE_URL = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api'
 const TOKEN_KEY = 'ems.token'
 const USER_KEY = 'ems.user'
@@ -129,6 +132,11 @@ export const api = {
       academicTerm: string
       passingScore: number
       absenceThreshold: number | null
+      organizationName?: string
+      subtype?: string | null
+      city?: string | null
+      contactEmail?: string | null
+      contactPhone?: string | null
     }) => put<InstitutionPreset>('/setup/preset', payload)
   },
 

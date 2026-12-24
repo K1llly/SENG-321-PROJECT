@@ -17,7 +17,7 @@ export default function TeacherClassesPage() {
 
   useEffect(() => {
     let active = true
-    ;(async () => {
+    void (async () => {
       try {
         const classes = await api.classes.list()
         const withCourses = await Promise.all(

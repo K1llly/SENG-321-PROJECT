@@ -9,6 +9,7 @@ export default function DashboardPage() {
   const [teachers, setTeachers] = useState<User[]>([])
   const [students, setStudents] = useState<User[]>([])
   const [preset, setPreset] = useState<InstitutionPreset | null>(null)
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     Promise.all([
@@ -24,6 +25,7 @@ export default function DashboardPage() {
         setPreset(activePreset)
       })
       .catch(() => undefined)
+      .finally(() => setLoaded(true))
   }, [])
 
   const fullClasses = classes.filter((item) => item.remainingCapacity === 0).length
@@ -45,16 +47,30 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Students" value={students.length} hint="active accounts" />
         <StatCard label="Teachers" value={teachers.length} hint="active accounts" />
         <StatCard label="Classes / sections" value={classes.length} hint={`${fullClasses} at full capacity`} />
         <StatCard
-          label="Institution"
-          value={preset?.institutionType ?? '—'}
-          hint={preset?.academicTerm ?? 'not configured yet'}
+          label="Organization"
+          value={preset ? preset.organizationName ?? preset.institutionLabel ?? preset.institutionType : '—'}
+          hint={preset ? preset.institutionLabel ?? preset.academicTerm : 'not configured yet'}
         />
       </section>
+
+      {loaded && !preset && (
+        <Card
+          title="Create your organization"
+          subtitle="Choose the institution type (school, university or course) so grading, pass criteria and the absence limit follow its rules."
+          actions={
+            <Link className="btn-primary" to="/dashboard/organization">
+              Create organization →
+            </Link>
+          }
+        >
+          <p className="text-sm text-muted">Until then the system has no passing score or absence limit to apply.</p>
+        </Card>
+      )}
 
       <Card title="Quick actions" subtitle="Most common manager tasks">
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -64,8 +80,8 @@ export default function DashboardPage() {
           <Link className="btn-ghost justify-between" to="/dashboard/users">
             Users &amp; assignments →
           </Link>
-          <Link className="btn-ghost justify-between" to="/dashboard/setup">
-            Institution setup →
+          <Link className="btn-ghost justify-between" to="/dashboard/organization">
+            Organization settings →
           </Link>
         </div>
       </Card>
@@ -76,7 +92,7 @@ export default function DashboardPage() {
       >
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>
-            <dt className="text-muted">Institution preset</dt>
+            <dt className="text-muted">Organization</dt>
             <dd className="font-semibold text-ink">{preset ? 'Configured' : 'Not configured'}</dd>
           </div>
           <div>

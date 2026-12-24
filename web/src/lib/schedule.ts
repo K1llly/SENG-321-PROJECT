@@ -1,4 +1,4 @@
-import type { DayOfWeek } from '../types'
+import type { AvailabilityStatus, DayOfWeek } from '../types'
 
 export interface SchedulePeriodOption {
   period: number
@@ -36,4 +36,16 @@ export function findSchedulePeriod(
 
 export function dayShort(day: DayOfWeek): string {
   return SCHEDULE_DAYS.find((entry) => entry.value === day)?.short ?? day
+}
+
+export const AVAILABILITY_LABELS: Record<AvailabilityStatus, string> = {
+  AVAILABLE: 'Available',
+  PREFER_NOT: 'Prefer not',
+  UNAVAILABLE: 'Unavailable'
+}
+
+export const AVAILABILITY_STYLES: Record<AvailabilityStatus, string> = {
+  AVAILABLE: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  PREFER_NOT: 'bg-amber-50 text-amber-700 border-amber-200',
+  UNAVAILABLE: 'bg-red-50 text-red-700 border-red-200'
 }

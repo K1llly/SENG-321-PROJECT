@@ -50,6 +50,7 @@ export interface Enrollment {
   studentId: string
   classroomId: string
   enrolledAt: string
+  student?: { id: string; fullName: string; username: string }
 }
 
 export interface ClassDetail extends ClassRoom {
@@ -103,28 +104,57 @@ export interface ExamWeightSuggestion {
   weightPercentage: number
 }
 
+export interface PresetSubtype {
+  value: string
+  label: string
+}
+
+export interface LetterGrade {
+  letter: string
+  minScore: number
+  coefficient: number
+}
+
 export interface PresetTemplate {
   institutionType: string
   label: string
+  description?: string
   gradingSystem: string
   gradeScale: string
   passingScore: number
   absenceThreshold: number | null
   absenceUnit: string | null
+  absenceRule?: string
   reportName: string
+  termStructure?: string
+  defaultAcademicTerm?: string
+  gradeLevels?: string[]
+  subtypes?: PresetSubtype[]
+  letterGrades?: LetterGrade[]
   suggestedExamWeights: ExamWeightSuggestion[]
 }
 
 export interface InstitutionPreset {
   id: string
+  organizationName?: string | null
   institutionType: string
+  institutionLabel?: string
+  subtype?: string | null
+  subtypeLabel?: string | null
+  city?: string | null
+  contactEmail?: string | null
+  contactPhone?: string | null
   academicTerm: string
   passingScore: number
   absenceThreshold: number | null
   gradingSystem?: string
   gradeScale?: string
   absenceUnit?: string | null
+  absenceRule?: string
   reportName?: string
+  termStructure?: string
+  gradeLevels?: string[]
+  letterGrades?: LetterGrade[]
   suggestedExamWeights?: ExamWeightSuggestion[]
 }
 

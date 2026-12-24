@@ -99,19 +99,19 @@ describe.runIf(runIntegration)("US-05 scheduling integration", () => {
     const filled = await autoFillSchedule(manager(), {
       courses: [{ courseId: course.id, weeklyHours: 2, blocks: [2] }]
     });
-    expect(filled.placedCount).toBe(2);
+    expect(filled.placedCount).toBe(1);
     expect(filled.unplaced).toHaveLength(0);
 
     const draftForTeacher = await getSchedule(teacher());
     expect(draftForTeacher.slots).toHaveLength(0);
 
     const published = await publishSchedule(manager());
-    expect(published).toMatchObject({ status: "PUBLISHED", slotCount: 3 });
+    expect(published).toMatchObject({ status: "PUBLISHED", slotCount: 2 });
 
     const teacherSchedule = await getSchedule(teacher());
-    expect(teacherSchedule.slots).toHaveLength(3);
+    expect(teacherSchedule.slots).toHaveLength(2);
     const studentSchedule = await getSchedule(student());
-    expect(studentSchedule.slots).toHaveLength(3);
+    expect(studentSchedule.slots).toHaveLength(2);
     expect(studentSchedule.slots.some((slot) => slot.isPinned)).toBe(true);
   });
 

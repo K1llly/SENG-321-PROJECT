@@ -5,8 +5,8 @@ info:
   description: >-
     API contract for the MVP and Sprint 4 final scope: local authentication and RBAC, institution setup,
     classroom/capacity management, course and teacher assignment, daily attendance,
-    flexible exam weighting, weighted averages, report card generation, and hybrid scheduling
-    (teacher availability, manual placement, auto-fill and publishing).
+    flexible exam weighting, weighted averages, report card generation, mock exams with automatic
+    blank/net calculation, and hybrid scheduling (teacher availability, manual placement, auto-fill and publishing).
   license:
     name: MIT License
     identifier: MIT
@@ -34,6 +34,8 @@ tags:
     description: Daily attendance tracking.
   - name: Grading
     description: Exam weights, grade entry, and report cards.
+  - name: Mock Exams
+    description: Reusable mock exam templates, sessions, results and blank/net calculation (US-07).
   - name: Scheduling
     description: Teacher availability, manual and automatic timetable planning, and publishing (US-05).
 
@@ -181,10 +183,11 @@ paths:
     put:
       operationId: updateInstitutionPreset
       tags: [Setup]
-      summary: Create or update the institution preset (US-06, MANAGER)
+      summary: Create or update the organization and its institution preset (US-06, MANAGER)
       description: >-
-        Persists the institution type, academic term, passing score, and absence threshold used by the grading
-        and attendance rules. When passingScore or absenceThreshold is left out, the defaults of the selected
+        Creates the organization on first use and updates it afterwards: name, institution type and subtype,
+        city and contact details, plus the academic term, passing score, and absence threshold used by the
+        grading and attendance rules. When passingScore or absenceThreshold is left out, the defaults of the selected
         institution type's preset are applied (MEB schools 50 / 10 days, university 60 / 4 weeks, courses 50 / none).
       requestBody:
         required: true
@@ -573,6 +576,283 @@ paths:
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
 
+  /mock-exams/policy:
+    get:
+      operationId: getMockExamPolicy
+      tags: [Mock Exams]
+      summary: Whether mock exams may affect official grades for this institution (US-07)
+      description: >-
+        Only a COURSES institution may create a session with affectsFinalGrade=true. Schools and
+        universities keep mock exams as practice; the reason is returned for the UI to explain the lock.
+      responses:
+        '200':
+          description: Impact lock of the current institution
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockExamPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /mock-exams/templates:
+    get:
+      operationId: listMockExamTemplates
+      tags: [Mock Exams]
+      summary: List reusable mock exam templates (manager, teacher)
+      responses:
+        '200':
+          description: Templates with their sections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MockExamTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      operationId: createMockExamTemplate
+      tags: [Mock Exams]
+      summary: Create a mock exam template (manager)
+      description: >-
+        Sections are subjects with a question count. wrongPenaltyRatio is 0 (no penalty), 3 or 4
+        (that many wrong answers cancel one correct one). Subjects must be unique (400 DUPLICATE_SECTION)
+        and template names are unique (409 TEMPLATE_NAME_TAKEN).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockExamTemplateInput'
+      responses:
+        '201':
+          description: Template created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockExamTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /mock-exams/templates/{templateId}:
+    parameters:
+      - $ref: '#/components/parameters/TemplateId'
+    get:
+      operationId: getMockExamTemplate
+      tags: [Mock Exams]
+      summary: Get a mock exam template (manager, teacher)
+      responses:
+        '200':
+          description: The template
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockExamTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: updateMockExamTemplate
+      tags: [Mock Exams]
+      summary: Replace a mock exam template (manager)
+      description: A template already used by a session is frozen and returns 409 TEMPLATE_IN_USE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MockExamTemplateInput'
+      responses:
+        '200':
+          description: Template updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockExamTemplate'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      operationId: deleteMockExamTemplate
+      tags: [Mock Exams]
+      summary: Delete an unused mock exam template (manager)
+      responses:
+        '204':
+          description: Template deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /mock-exams/sessions:
+    get:
+      operationId: listMockExamSessions
+      tags: [Mock Exams]
+      summary: List mock exam sessions visible to the caller
+      description: Managers see all sessions, teachers sessions of classes they teach, students sessions of their classes.
+      parameters:
+        - in: query
+          name: classId
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Sessions, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MockExamSessionSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      operationId: createMockExamSession
+      tags: [Mock Exams]
+      summary: Apply a template to a class as a mock exam session (manager)
+      description: >-
+        affectsFinalGrade=true is accepted only for COURSES institutions; otherwise the request is rejected
+        with 400 MOCK_EXAM_CANNOT_AFFECT_OFFICIAL_GRADE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMockExamSession'
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockExamSessionSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /mock-exams/sessions/{sessionId}:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    get:
+      operationId: getMockExamSession
+      tags: [Mock Exams]
+      summary: Get a session with per-student results
+      description: >-
+        Managers and the class's teachers get every enrolled student with section and total
+        correct/wrong/blank/net plus class averages; a student receives only their own row and no averages.
+      responses:
+        '200':
+          description: Session detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockExamSessionDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      operationId: deleteMockExamSession
+      tags: [Mock Exams]
+      summary: Delete a session and its results (manager)
+      responses:
+        '204':
+          description: Session deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /mock-exams/sessions/{sessionId}/results:
+    parameters:
+      - $ref: '#/components/parameters/SessionId'
+    put:
+      operationId: saveMockExamResults
+      tags: [Mock Exams]
+      summary: Enter or correct correct/wrong counts (teacher of the class)
+      description: >-
+        Blank and net are calculated by the server (net = correct - wrong / wrongPenaltyRatio).
+        correct + wrong above the section's question count returns 400 QUESTION_COUNT_EXCEEDED.
+        Re-submitting a section overwrites the previous answers.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveMockExamResults'
+      responses:
+        '200':
+          description: Updated session detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MockExamSessionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /students/{studentId}/mock-exam-results:
+    get:
+      operationId: getStudentMockExamResults
+      tags: [Mock Exams]
+      summary: A student's mock exam history with nets
+      description: Students see only their own results, teachers only sessions of classes they teach, managers everything.
+      parameters:
+        - $ref: '#/components/parameters/StudentId'
+      responses:
+        '200':
+          description: Mock exam history of the student
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentMockExamResults'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /schedule:
     get:
       operationId: getSchedule
@@ -830,6 +1110,20 @@ components:
       schema:
         type: string
         format: uuid
+    TemplateId:
+      in: path
+      name: templateId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SessionId:
+      in: path
+      name: sessionId
+      required: true
+      schema:
+        type: string
+        format: uuid
     TeacherId:
       in: path
       name: teacherId
@@ -906,15 +1200,32 @@ components:
       required: [id, institutionType, academicTerm, passingScore]
       properties:
         id: { type: string, format: uuid }
+        organizationName: { type: [string, 'null'], example: "Atatürk Anadolu Lisesi" }
         institutionType: { $ref: '#/components/schemas/InstitutionType' }
-        academicTerm: { type: string, example: "2026-2027 Fall" }
+        institutionLabel: { type: string, example: "High school (Lise)" }
+        subtype: { type: [string, 'null'], example: "ANATOLIAN" }
+        subtypeLabel: { type: [string, 'null'], example: "Anatolian high school (Anadolu Lisesi)" }
+        city: { type: [string, 'null'], example: "İzmir" }
+        contactEmail: { type: [string, 'null'], format: email }
+        contactPhone: { type: [string, 'null'], example: "+90 232 000 00 00" }
+        academicTerm: { type: string, example: "2026-2027 1st term" }
         passingScore: { type: number, format: float, example: 50 }
         absenceThreshold: { type: [integer, 'null'], example: 10 }
         updatedAt: { type: string, format: date-time }
         gradingSystem: { $ref: '#/components/schemas/GradingSystem' }
         gradeScale: { type: string, example: "0-100" }
         absenceUnit: { type: [string, 'null'], enum: [DAYS, WEEKS, null] }
+        absenceRule: { type: string }
         reportName: { type: string, example: "Karne" }
+        termStructure: { type: string, example: "Two terms per school year (1st and 2nd term)" }
+        gradeLevels:
+          type: array
+          items: { type: string }
+          example: ["Prep", "9", "10", "11", "12"]
+        letterGrades:
+          type: array
+          items:
+            $ref: '#/components/schemas/LetterGrade'
         suggestedExamWeights:
           type: array
           items:
@@ -929,17 +1240,47 @@ components:
       required: [institutionType, label, gradingSystem, passingScore, suggestedExamWeights]
       properties:
         institutionType: { $ref: '#/components/schemas/InstitutionType' }
-        label: { type: string, example: "High school (MEB)" }
+        label: { type: string, example: "High school (Lise)" }
+        description: { type: string }
         gradingSystem: { $ref: '#/components/schemas/GradingSystem' }
         gradeScale: { type: string, example: "0-100" }
         passingScore: { type: number, format: float, example: 50 }
         absenceThreshold: { type: [integer, 'null'], example: 10 }
         absenceUnit: { type: [string, 'null'], enum: [DAYS, WEEKS, null] }
+        absenceRule: { type: string }
         reportName: { type: string, example: "Karne" }
+        termStructure: { type: string }
+        defaultAcademicTerm: { type: string, example: "2026-2027 1st term" }
+        gradeLevels:
+          type: array
+          items: { type: string }
+        subtypes:
+          type: array
+          items:
+            $ref: '#/components/schemas/PresetSubtype'
+        letterGrades:
+          type: array
+          items:
+            $ref: '#/components/schemas/LetterGrade'
         suggestedExamWeights:
           type: array
           items:
             $ref: '#/components/schemas/ExamConfig'
+
+    PresetSubtype:
+      type: object
+      required: [value, label]
+      properties:
+        value: { type: string, example: "SCIENCE" }
+        label: { type: string, example: "Science high school (Fen Lisesi)" }
+
+    LetterGrade:
+      type: object
+      required: [letter, minScore, coefficient]
+      properties:
+        letter: { type: string, example: "BA" }
+        minScore: { type: number, example: 85 }
+        coefficient: { type: number, example: 3.5 }
 
     UpdateInstitutionPreset:
       type: object
@@ -949,6 +1290,11 @@ components:
         academicTerm: { type: string, example: "2026-2027 Fall" }
         passingScore: { type: number, format: float, minimum: 0, maximum: 100, example: 50, description: "Defaults to the preset value" }
         absenceThreshold: { type: [integer, 'null'], minimum: 0, example: 10, description: "Defaults to the preset value; null means no limit" }
+        organizationName: { type: string, minLength: 2, maxLength: 120, example: "Atatürk Anadolu Lisesi", description: "Kept when left out" }
+        subtype: { type: [string, 'null'], example: "ANATOLIAN", description: "One of the selected preset's subtypes (otherwise 400 INVALID_SUBTYPE); kept when left out" }
+        city: { type: [string, 'null'], maxLength: 60 }
+        contactEmail: { type: [string, 'null'], format: email }
+        contactPhone: { type: [string, 'null'], maxLength: 30 }
 
     ClassRoom:
       type: object
@@ -1027,6 +1373,17 @@ components:
         studentId: { type: string, format: uuid }
         classroomId: { type: string, format: uuid }
         enrolledAt: { type: string, format: date-time }
+        student:
+          description: Returned by GET /classes/{classId} so teachers can see who is on the roster.
+          $ref: '#/components/schemas/EnrolledStudent'
+
+    EnrolledStudent:
+      type: object
+      required: [id, fullName, username]
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        username: { type: string }
 
     EnrollStudent:
       type: object
@@ -1310,6 +1667,192 @@ components:
         status: { type: integer }
         code: { type: string, example: "INVALID_GRADE_VALUE" }
         detail: { type: string }
+
+    MockExamPolicy:
+      type: object
+      required: [institutionType, affectsFinalGradeAllowed, reason]
+      properties:
+        institutionType:
+          oneOf:
+            - $ref: '#/components/schemas/InstitutionType'
+            - type: 'null'
+        affectsFinalGradeAllowed: { type: boolean }
+        reason: { type: [string, 'null'], description: Why the impact lock is on; null when it is off. }
+
+    MockExamSectionInput:
+      type: object
+      required: [subject, questionCount]
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 60, example: Türkçe }
+        questionCount: { type: integer, minimum: 1, maximum: 200, example: 40 }
+
+    MockExamTemplateInput:
+      type: object
+      required: [name, wrongPenaltyRatio, sections]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 80, example: TYT Deneme }
+        description: { type: string, maxLength: 300 }
+        wrongPenaltyRatio: { type: integer, enum: [0, 3, 4], example: 4 }
+        sections:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/MockExamSectionInput'
+
+    MockExamSection:
+      type: object
+      required: [id, subject, questionCount, position]
+      properties:
+        id: { type: string, format: uuid }
+        subject: { type: string }
+        questionCount: { type: integer }
+        position: { type: integer }
+
+    MockExamTemplate:
+      type: object
+      required: [id, name, wrongPenaltyRatio, totalQuestions, sections, sessionCount, inUse]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        wrongPenaltyRatio: { type: integer, enum: [0, 3, 4] }
+        totalQuestions: { type: integer }
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/MockExamSection'
+        sessionCount: { type: integer }
+        inUse: { type: boolean, description: True when a session uses the template; it can then no longer be changed. }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    NewMockExamSession:
+      type: object
+      required: [templateId, classroomId, title, examDate]
+      properties:
+        templateId: { type: string, format: uuid }
+        classroomId: { type: string, format: uuid }
+        title: { type: string, minLength: 2, maxLength: 80, example: TYT Deneme 1 }
+        examDate: { type: string, format: date }
+        affectsFinalGrade: { type: boolean, default: false }
+
+    MockExamSessionSummary:
+      type: object
+      required: [id, title, examDate, affectsFinalGrade, classroom, template]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        examDate: { type: string, format: date }
+        affectsFinalGrade: { type: boolean, description: Re-checked against the current institution type on every read; always false outside COURSES. }
+        classroom:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+        template:
+          type: object
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            wrongPenaltyRatio: { type: integer }
+            totalQuestions: { type: integer }
+        participantCount: { type: [integer, 'null'], description: Students with at least one entered section; null for a student caller and absent from a student history entry. }
+        createdAt: { type: string, format: date-time }
+
+    MockExamSectionResult:
+      type: object
+      required: [sectionId, subject, questionCount, correct, wrong, blank, net]
+      properties:
+        sectionId: { type: string, format: uuid }
+        subject: { type: string }
+        questionCount: { type: integer }
+        correct: { type: [integer, 'null'] }
+        wrong: { type: [integer, 'null'] }
+        blank: { type: [integer, 'null'] }
+        net: { type: [number, 'null'] }
+
+    MockExamStudentResult:
+      type: object
+      required: [studentId, fullName, username, hasResults, complete, sections, totalCorrect, totalWrong, totalBlank, totalNet]
+      properties:
+        studentId: { type: string, format: uuid }
+        fullName: { type: string }
+        username: { type: string }
+        hasResults: { type: boolean }
+        complete: { type: boolean, description: Every section has been entered. }
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/MockExamSectionResult'
+        totalCorrect: { type: integer }
+        totalWrong: { type: integer }
+        totalBlank: { type: integer }
+        totalNet: { type: number }
+
+    MockExamSessionDetail:
+      allOf:
+        - $ref: '#/components/schemas/MockExamSessionSummary'
+        - type: object
+          required: [sections, students]
+          properties:
+            sections:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/MockExamSection'
+                  - type: object
+                    properties:
+                      averageNet: { type: [number, 'null'] }
+            averageNet: { type: [number, 'null'], description: Class average total net; null for students. }
+            students:
+              type: array
+              items:
+                $ref: '#/components/schemas/MockExamStudentResult'
+
+    SaveMockExamResults:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [studentId, sections]
+            properties:
+              studentId: { type: string, format: uuid }
+              sections:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  required: [sectionId, correct, wrong]
+                  properties:
+                    sectionId: { type: string, format: uuid }
+                    correct: { type: integer, minimum: 0 }
+                    wrong: { type: integer, minimum: 0 }
+
+    StudentMockExamResults:
+      type: object
+      required: [studentId, sessions]
+      properties:
+        studentId: { type: string, format: uuid }
+        sessions:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/MockExamSessionSummary'
+              - type: object
+                properties:
+                  sections:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MockExamSectionResult'
+                  totalCorrect: { type: integer }
+                  totalWrong: { type: integer }
+                  totalBlank: { type: integer }
+                  totalNet: { type: number }
 
   responses:
     BadRequest:
