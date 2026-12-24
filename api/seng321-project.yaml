@@ -1,11 +1,12 @@
 openapi: 3.1.0
 info:
   title: Education Management System API
-  version: 0.2.0
+  version: 0.3.0
   description: >-
-    API contract for the Sprint 3 MVP: local authentication and RBAC, institution setup,
+    API contract for the MVP and Sprint 4 final scope: local authentication and RBAC, institution setup,
     classroom/capacity management, course and teacher assignment, daily attendance,
-    flexible exam weighting, weighted averages, and report card generation.
+    flexible exam weighting, weighted averages, report card generation, and hybrid scheduling
+    (teacher availability, manual placement, auto-fill and publishing).
   license:
     name: MIT License
     identifier: MIT
@@ -33,6 +34,8 @@ tags:
     description: Daily attendance tracking.
   - name: Grading
     description: Exam weights, grade entry, and report cards.
+  - name: Scheduling
+    description: Teacher availability, manual and automatic timetable planning, and publishing (US-05).
 
 paths:
   /auth/login:
@@ -570,6 +573,233 @@ paths:
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
 
+  /schedule:
+    get:
+      operationId: getSchedule
+      tags: [Scheduling]
+      summary: Get the timetable (role-scoped)
+      description: >-
+        Managers see the draft schedule. Teachers and students see only a PUBLISHED schedule,
+        scoped to their assigned courses or enrolled class.
+      responses:
+        '200':
+          description: Current schedule plan and visible slots
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /schedule/auto-fill:
+    post:
+      operationId: autoFillSchedule
+      tags: [Scheduling]
+      summary: Auto-fill the timetable with backtracking (MANAGER, US-05)
+      description: >-
+        Places all course blocks without conflicts, keeps pinned slots untouched, and returns
+        unplaced blocks with a reason instead of failing. Weekly hours default to 2 per course.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutoFillRequest'
+      responses:
+        '200':
+          description: Placed slots and unplaced blocks
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AutoFillResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /schedule/publish:
+    post:
+      operationId: publishSchedule
+      tags: [Scheduling]
+      summary: Publish the timetable (MANAGER, US-05)
+      responses:
+        '200':
+          description: Published schedule result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublishResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /schedule/slots:
+    post:
+      operationId: createScheduleSlot
+      tags: [Scheduling]
+      summary: Place a slot manually (MANAGER, US-05)
+      description: >-
+        Validates the slot against class, teacher and room conflicts plus teacher availability.
+        A conflicting slot returns 409 with code SCHEDULE_CONFLICT.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduleSlotRequest'
+      responses:
+        '201':
+          description: Manual slot created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSlot'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /schedule/slots/{slotId}/pin:
+    patch:
+      operationId: pinScheduleSlot
+      tags: [Scheduling]
+      summary: Pin or unpin a slot (MANAGER, US-05)
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinSlotRequest'
+      responses:
+        '200':
+          description: Pin state updated
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /schedule/slots/{slotId}:
+    delete:
+      operationId: deleteScheduleSlot
+      tags: [Scheduling]
+      summary: Delete a slot (MANAGER, US-05)
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      responses:
+        '200':
+          description: Slot deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /teachers/me/availability:
+    get:
+      operationId: getMyAvailability
+      tags: [Scheduling]
+      summary: Get my availability (TEACHER, US-05)
+      responses:
+        '200':
+          description: Availability slots of the caller
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherAvailability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      operationId: setMyAvailability
+      tags: [Scheduling]
+      summary: Replace my availability (TEACHER, US-05)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAvailabilityRequest'
+      responses:
+        '200':
+          description: Saved availability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherAvailability'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /teachers/{teacherId}/availability:
+    get:
+      operationId: getTeacherAvailability
+      tags: [Scheduling]
+      summary: Get a teacher's availability (MANAGER or the same TEACHER)
+      parameters:
+        - $ref: '#/components/parameters/TeacherId'
+      responses:
+        '200':
+          description: Availability slots of the teacher
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherAvailability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      operationId: setTeacherAvailability
+      tags: [Scheduling]
+      summary: Replace a teacher's availability (MANAGER)
+      parameters:
+        - $ref: '#/components/parameters/TeacherId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAvailabilityRequest'
+      responses:
+        '200':
+          description: Saved availability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherAvailability'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -596,6 +826,20 @@ components:
     StudentId:
       in: path
       name: studentId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TeacherId:
+      in: path
+      name: teacherId
+      required: true
+      schema:
+        type: string
+        format: uuid
+    SlotId:
+      in: path
+      name: slotId
       required: true
       schema:
         type: string
@@ -891,6 +1135,172 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CourseReportCard'
+
+    DayOfWeek:
+      type: string
+      enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY]
+
+    AvailabilityStatus:
+      type: string
+      enum: [AVAILABLE, PREFER_NOT, UNAVAILABLE]
+
+    ScheduleStatus:
+      type: string
+      enum: [DRAFT, PUBLISHED]
+
+    TeacherAvailabilitySlot:
+      type: object
+      required: [dayOfWeek, startTime, endTime, status]
+      properties:
+        id: { type: string, format: uuid }
+        teacherId: { type: string, format: uuid }
+        dayOfWeek: { $ref: '#/components/schemas/DayOfWeek' }
+        startTime: { type: string, example: "08:00" }
+        endTime: { type: string, example: "08:45" }
+        status: { $ref: '#/components/schemas/AvailabilityStatus' }
+
+    TeacherAvailability:
+      type: object
+      required: [teacherId, fullName, slots]
+      properties:
+        teacherId: { type: string, format: uuid }
+        fullName: { type: string, example: "Ahmet Yilmaz" }
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherAvailabilitySlot'
+
+    SetAvailabilityRequest:
+      type: object
+      required: [slots]
+      properties:
+        slots:
+          type: array
+          maxItems: 40
+          items:
+            $ref: '#/components/schemas/TeacherAvailabilitySlot'
+
+    ScheduleTeacher:
+      type: object
+      required: [id, fullName]
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string, example: "Ahmet Yilmaz" }
+
+    ScheduleSlot:
+      type: object
+      required: [id, classroomId, classroomName, dayOfWeek, startTime, endTime, isPinned, isManualOverride, teachers]
+      properties:
+        id: { type: string, format: uuid }
+        classroomId: { type: string, format: uuid }
+        classroomName: { type: string, example: "9-A" }
+        courseId: { type: [string, 'null'], format: uuid }
+        courseName: { type: [string, 'null'], example: "Mathematics" }
+        teachers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleTeacher'
+        dayOfWeek: { $ref: '#/components/schemas/DayOfWeek' }
+        startTime: { type: string, example: "08:00" }
+        endTime: { type: string, example: "08:45" }
+        isPinned: { type: boolean }
+        isManualOverride: { type: boolean }
+
+    ScheduleResponse:
+      type: object
+      required: [planId, planName, status, slots]
+      properties:
+        planId: { type: string, format: uuid }
+        planName: { type: string, example: "Default Schedule" }
+        status: { $ref: '#/components/schemas/ScheduleStatus' }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+
+    CreateScheduleSlotRequest:
+      type: object
+      required: [courseId, dayOfWeek, startTime, endTime]
+      properties:
+        courseId: { type: string, format: uuid }
+        dayOfWeek: { $ref: '#/components/schemas/DayOfWeek' }
+        startTime: { type: string, example: "08:00" }
+        endTime: { type: string, example: "08:45" }
+        isPinned: { type: boolean, default: false }
+
+    PinSlotRequest:
+      type: object
+      required: [isPinned]
+      properties:
+        isPinned: { type: boolean }
+
+    AutoFillCourseConfig:
+      type: object
+      required: [courseId]
+      properties:
+        courseId: { type: string, format: uuid }
+        weeklyHours: { type: integer, minimum: 1, maximum: 40, default: 2 }
+        blocks:
+          type: array
+          items: { type: integer, minimum: 1, maximum: 8 }
+          description: Optional block pattern; the sum must equal weeklyHours.
+
+    AutoFillRequest:
+      type: object
+      properties:
+        courses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutoFillCourseConfig'
+
+    UnplacedBlock:
+      type: object
+      required: [blockId, label, classroomId, courseId, hours, reason]
+      properties:
+        blockId: { type: string }
+        label: { type: string, example: "9-A - Mathematics block 1" }
+        classroomId: { type: string, format: uuid }
+        courseId: { type: string, format: uuid }
+        hours: { type: integer, example: 2 }
+        reason:
+          type: string
+          enum: [INSUFFICIENT_TEACHER_AVAILABILITY, NO_CONTIGUOUS_FREE_SLOT, INVALID_BLOCK]
+
+    AutoFillResult:
+      type: object
+      required: [planId, planName, placedCount, placed, unplaced]
+      properties:
+        planId: { type: string, format: uuid }
+        planName: { type: string, example: "Default Schedule" }
+        placedCount: { type: integer, example: 6 }
+        placed:
+          type: array
+          items:
+            type: object
+            properties:
+              classroomId: { type: string, format: uuid }
+              courseId: { type: string, format: uuid }
+              teacherIds:
+                type: array
+                items: { type: string, format: uuid }
+              dayOfWeek: { $ref: '#/components/schemas/DayOfWeek' }
+              period: { type: integer, minimum: 1, maximum: 8 }
+              startTime: { type: string, example: "08:00" }
+              endTime: { type: string, example: "08:45" }
+        unplaced:
+          type: array
+          items:
+            $ref: '#/components/schemas/UnplacedBlock'
+
+    PublishResult:
+      type: object
+      required: [planId, status, slotCount]
+      properties:
+        planId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ScheduleStatus' }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        slotCount: { type: integer, example: 12 }
 
     Problem:
       type: object

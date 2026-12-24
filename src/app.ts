@@ -4,6 +4,7 @@ import { authRouter, usersRouter } from "./modules/auth/auth.routes";
 import classesRouter from "./modules/classes/classes.routes";
 import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes";
 import attendanceRouter from "./modules/attendance/attendance.routes";
+import schedulingRouter from "./modules/scheduling/scheduling.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import setupRouter from "./modules/setup/setup.routes";
 import swaggerUi from "swagger-ui-express";
@@ -46,6 +47,7 @@ export function createApp(): Express {
   app.use("/courses", coursesRouter);
   app.use("/students", studentsRouter);
   app.use(attendanceRouter);
+  app.use(schedulingRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
