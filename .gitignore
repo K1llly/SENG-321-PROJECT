@@ -1,6 +1,8 @@
 node_modules/
 dist/
 coverage/
+.scannerwork/
+sonar-report/
 *.log
 npm-debug.log*
 
