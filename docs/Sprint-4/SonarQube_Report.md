@@ -34,6 +34,7 @@ The results are printed, saved in `sonar-report/`, and can be opened at http://l
 |---|---|
 | Scanned code | `main` at [`57c273c`](https://github.com/K1llly/SENG-321-PROJECT/commit/57c273c48ce092022056c834699c59631cc3028c), which includes #77 and #81 |
 | Date | 24 December 2026 |
+| CI run | [Run 51581217304](https://github.com/K1llly/SENG-321-PROJECT/actions/runs/51581217304), the first scan in CI: Quality Gate passed |
 | Rules | Sonar way comprehensive (TypeScript 439 rules, CSS 40 rules) |
 | Scope | `src/`, `web/src/`, `prisma/` and `index.ts`: 5,177 lines of code |
 | Coverage source | `coverage/lcov.info` from `npm run test:coverage` (229 tests) |
@@ -64,7 +65,7 @@ QM-05 and QM-08 are written for new code in the plan. Checking the whole code ba
 
 ![Quality Gate conditions](screens/sonarqube/current/02-gate-conditions.jpg)
 
-The screenshots in this report are from the same script on a local server.
+The screenshots in this report are from the same script on a local server. The CI run above gave the same results.
 
 ## 4. Metrics
 
