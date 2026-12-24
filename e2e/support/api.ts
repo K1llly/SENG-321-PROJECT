@@ -6,7 +6,7 @@ export const PASSWORD = process.env.SEED_PASSWORD ?? "Password123!";
 export const MANAGER = { username: "manager_gokay", fullName: "Gökay Göktaş" };
 export const TEACHER = { username: "teacher_ahmet", fullName: "Ahmet Yılmaz" };
 
-export type Method = "GET" | "POST" | "PUT";
+export type Method = "GET" | "POST" | "PUT" | "DELETE";
 export interface Account {
   id: string;
   username: string;
@@ -84,12 +84,64 @@ export async function createClassroom(manager: ApiUser): Promise<Classroom> {
 
 export async function saveOrganization(
   manager: ApiUser,
-  rules: { passingScore: number; absenceThreshold: number }
+  rules: {
+    passingScore: number;
+    absenceThreshold: number;
+    institutionType?: "HIGH_SCHOOL" | "UNIVERSITY" | "COURSES";
+  }
 ): Promise<void> {
   await manager.must("PUT", "/setup/preset", {
     institutionType: "HIGH_SCHOOL",
     academicTerm: "2026-2027 1st term",
-    organizationName: "E2E High School",
+    organizationName: "E2E Institution",
     ...rules
   });
+}
+
+export interface MockExam {
+  templateId: string;
+  sessionId: string;
+  // In the order of the template: Math with 20 questions, Science with 10.
+  sectionIds: string[];
+}
+
+export const mockExamTemplate = () => ({
+  name: unique("Template"),
+  wrongPenaltyRatio: 3,
+  sections: [
+    { subject: "Math", questionCount: 20 },
+    { subject: "Science", questionCount: 10 }
+  ]
+});
+
+// A template in which three wrong answers cancel one correct answer, and a session of it for the class.
+export async function createMockExam(manager: ApiUser, classId: string): Promise<MockExam> {
+  const template = await manager.must<{ id: string; sections: { id: string }[] }>(
+    "POST",
+    "/mock-exams/templates",
+    mockExamTemplate()
+  );
+  const session = await manager.must("POST", "/mock-exams/sessions", {
+    templateId: template.id,
+    classroomId: classId,
+    title: unique("Mock exam"),
+    examDate: "2026-12-20"
+  });
+  return {
+    templateId: template.id,
+    sessionId: session.id,
+    sectionIds: template.sections.map((section) => section.id)
+  };
+}
+
+// One student's correct and wrong answers per section, as the results endpoint expects them.
+export function mockExamAnswers(
+  exam: MockExam,
+  studentId: string,
+  answers: { correct: number; wrong: number }[]
+) {
+  return {
+    studentId,
+    sections: answers.map((answer, index) => ({ sectionId: exam.sectionIds[index], ...answer }))
+  };
 }

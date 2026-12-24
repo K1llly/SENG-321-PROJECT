@@ -4,19 +4,25 @@ import {
   MANAGER,
   createAccount,
   createClassroom,
+  createMockExam,
+  mockExamAnswers,
+  mockExamTemplate,
   type Classroom,
-  type Method
+  type Method,
+  type MockExam
 } from "./support/api";
 import { expectMessage, pageTitle, signIn } from "./support/ui";
 
 type Actor = "manager" | "teacher" | "otherTeacher" | "student" | "otherStudent";
 
+type Room = Classroom & { exam: MockExam };
+
 interface Rule {
   name: string;
   actors: Actor[];
   method: Method;
-  path: (room: Classroom) => string;
-  data?: (room: Classroom) => unknown;
+  path: (room: Room) => string;
+  data?: (room: Room) => unknown;
 }
 
 const examConfig = {
@@ -25,10 +31,19 @@ const examConfig = {
     { examType: "FINAL", weightPercentage: 60 }
   ]
 };
-const grade = (room: Classroom) => ({ courseId: room.courseId, examType: "MIDTERM", score: 90 });
-const attendance = (room: Classroom) => ({
+const grade = (room: Room) => ({ courseId: room.courseId, examType: "MIDTERM", score: 90 });
+const attendance = (room: Room) => ({
   date: "2026-12-01",
   records: [{ studentId: room.student.id, status: "PRESENT" }]
+});
+
+const mockExamResults = ({ exam, student }: Room) => ({
+  results: [
+    mockExamAnswers(exam, student.id, [
+      { correct: 10, wrong: 3 },
+      { correct: 5, wrong: 0 }
+    ])
+  ]
 });
 
 // Valid request bodies, so a 403 can only come from the permission check.
@@ -108,17 +123,68 @@ const forbidden: Rule[] = [
     actors: ["otherTeacher", "otherStudent"],
     method: "GET",
     path: (room) => `/students/${room.student.id}/attendance`
+  },
+  {
+    name: "list mock exam templates",
+    actors: ["student"],
+    method: "GET",
+    path: () => "/mock-exams/templates"
+  },
+  {
+    name: "create a mock exam template",
+    actors: ["teacher", "student"],
+    method: "POST",
+    path: () => "/mock-exams/templates",
+    data: mockExamTemplate
+  },
+  {
+    name: "create a mock exam session",
+    actors: ["teacher", "student"],
+    method: "POST",
+    path: () => "/mock-exams/sessions",
+    data: (room) => ({
+      templateId: room.exam.templateId,
+      classroomId: room.classId,
+      title: "Not allowed",
+      examDate: "2026-12-20"
+    })
+  },
+  {
+    name: "delete a mock exam session",
+    actors: ["teacher", "student"],
+    method: "DELETE",
+    path: (room) => `/mock-exams/sessions/${room.exam.sessionId}`
+  },
+  {
+    name: "enter mock exam results",
+    actors: ["manager", "otherTeacher", "student"],
+    method: "PUT",
+    path: (room) => `/mock-exams/sessions/${room.exam.sessionId}/results`,
+    data: mockExamResults
+  },
+  {
+    name: "open another class's mock exam",
+    actors: ["otherTeacher", "otherStudent"],
+    method: "GET",
+    path: (room) => `/mock-exams/sessions/${room.exam.sessionId}`
+  },
+  {
+    name: "read another student's mock exam results",
+    actors: ["otherTeacher", "otherStudent"],
+    method: "GET",
+    path: (room) => `/students/${room.student.id}/mock-exam-results`
   }
 ];
 
 test.describe("Role permissions (403)", () => {
-  let room: Classroom;
+  let room: Room;
   let users: Record<Actor, ApiUser>;
 
   test.beforeAll(async ({ playwright }) => {
     const request = await playwright.request.newContext();
     const manager = await ApiUser.login(request, MANAGER.username);
-    room = await createClassroom(manager);
+    const classroom = await createClassroom(manager);
+    room = { ...classroom, exam: await createMockExam(manager, classroom.classId) };
     const login = (username: string) => ApiUser.login(request, username);
     users = {
       manager,
@@ -145,6 +211,8 @@ test.describe("Role permissions (403)", () => {
     await teacher.must("POST", `/students/${room.student.id}/grades`, grade(room));
     await teacher.must("POST", `/classes/${room.classId}/attendance`, attendance(room));
     await teacher.must("GET", `/students/${room.student.id}/report-card`);
+    await teacher.must("PUT", `/mock-exams/sessions/${room.exam.sessionId}/results`, mockExamResults(room));
+    await teacher.must("GET", `/students/${room.student.id}/mock-exam-results`);
   });
 
   test("web: a student does not see manager pages and gets no data by opening the address", async ({ page }) => {
