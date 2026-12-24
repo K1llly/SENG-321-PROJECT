@@ -127,3 +127,89 @@ export interface InstitutionPreset {
   reportName?: string
   suggestedExamWeights?: ExamWeightSuggestion[]
 }
+
+export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+
+export type AvailabilityStatus = 'AVAILABLE' | 'PREFER_NOT' | 'UNAVAILABLE'
+
+export type ScheduleStatus = 'DRAFT' | 'PUBLISHED'
+
+export interface TeacherAvailabilitySlot {
+  id?: string
+  teacherId?: string
+  dayOfWeek: DayOfWeek
+  startTime: string
+  endTime: string
+  status: AvailabilityStatus
+}
+
+export interface TeacherAvailability {
+  teacherId: string
+  fullName: string
+  slots: TeacherAvailabilitySlot[]
+}
+
+export interface ScheduleTeacher {
+  id: string
+  fullName: string
+}
+
+export interface ScheduleSlot {
+  id: string
+  classroomId: string
+  classroomName: string
+  courseId: string | null
+  courseName: string | null
+  teachers: ScheduleTeacher[]
+  dayOfWeek: DayOfWeek
+  startTime: string
+  endTime: string
+  isPinned: boolean
+  isManualOverride: boolean
+}
+
+export interface ScheduleResponse {
+  planId: string
+  planName: string
+  status: ScheduleStatus
+  publishedAt: string | null
+  slots: ScheduleSlot[]
+}
+
+export interface AutoFillCourseConfig {
+  courseId: string
+  weeklyHours?: number
+  blocks?: number[]
+}
+
+export interface AutoFillPlaced {
+  classroomId: string
+  courseId: string
+  teacherIds: string[]
+  dayOfWeek: DayOfWeek
+  period: number
+  startTime: string
+  endTime: string
+}
+
+export type UnplacedReason =
+  | 'INSUFFICIENT_TEACHER_AVAILABILITY'
+  | 'NO_CONTIGUOUS_FREE_SLOT'
+  | 'INVALID_BLOCK'
+
+export interface AutoFillUnplaced {
+  blockId: string
+  label: string
+  classroomId: string
+  courseId: string
+  hours: number
+  reason: UnplacedReason
+}
+
+export interface AutoFillResult {
+  planId: string
+  planName: string
+  placedCount: number
+  placed: AutoFillPlaced[]
+  unplaced: AutoFillUnplaced[]
+}

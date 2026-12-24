@@ -3,6 +3,7 @@ import { Shell } from './components/Shell'
 import { Loading } from './components/ui'
 import { useAuth } from './lib/auth'
 import { homeFor } from './lib/menu'
+import AvailabilityPage from './pages/AvailabilityPage'
 import ClassDetailPage from './pages/ClassDetailPage'
 import ClassesPage from './pages/ClassesPage'
 import DashboardPage from './pages/DashboardPage'
@@ -12,6 +13,7 @@ import StudentAttendancePage from './pages/StudentAttendancePage'
 import StudentReportPage from './pages/StudentReportPage'
 import TeacherClassesPage from './pages/TeacherClassesPage'
 import TeacherCoursePage from './pages/TeacherCoursePage'
+import TimetablePage from './pages/TimetablePage'
 import UsersPage from './pages/UsersPage'
 
 function ProtectedLayout() {
@@ -60,6 +62,8 @@ export default function App() {
         <Route path="/dashboard/classes/:classId" element={<ClassDetailPage />} />
         <Route path="/dashboard/users" element={<UsersPage />} />
         <Route path="/dashboard/setup" element={<SetupPage />} />
+        <Route path="/dashboard/timetable" element={<TimetablePage />} />
+        <Route path="/dashboard/availability" element={<AvailabilityPage />} />
         <Route path="/dashboard/my-classes" element={<TeacherClassesPage />} />
         <Route
           path="/dashboard/my-classes/:classId/courses/:courseId"

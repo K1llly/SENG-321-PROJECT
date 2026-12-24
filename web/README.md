@@ -33,10 +33,10 @@ Working screens against the Sprint 3 API:
 
 - **Login** (JWT) and role-based shell.
 - **Manager:** dashboard, classes & capacity, class detail (courses/teacher assignment/enrollment), users (list + create), institution setup.
-- **Teacher:** my classes, course detail (exam weights, grade entry, attendance).
-- **Student:** report card (provisional/final) and attendance summary.
+- **Teacher:** my classes, course detail (exam weights, grade entry, attendance), availability grid and published timetable.
+- **Student:** report card (provisional/final), attendance summary and published timetable.
 
-Menu entries whose backend endpoint is not part of the Sprint 3 API are shown greyed out as
-placeholders (timetable, mock exams, council, availability, exam-results comparison).
+Menu entries whose backend endpoint is not part of the current API are shown greyed out as
+placeholders (mock exams, council, exam-results comparison).
 
 Set `VITE_API_URL` to point at a different API origin (defaults to `/api`).

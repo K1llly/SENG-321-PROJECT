@@ -18,7 +18,7 @@ export function menuFor(role: Role): MenuItem[] {
       { key: 'classes', label: 'Classes & Capacity', path: '/dashboard/classes' },
       { key: 'users', label: 'Users & Assignments', path: '/dashboard/users' },
       { key: 'setup', label: 'Institution Setup', path: '/dashboard/setup' },
-      { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable', disabled: true },
+      { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable' },
       { key: 'grading', label: 'Grades & Report Analysis', path: '/dashboard/grading', disabled: true },
       { key: 'weights', label: 'Grade Weights', path: '/dashboard/weights', disabled: true },
       { key: 'mock', label: 'Mock Exams', path: '/dashboard/mock-exams', disabled: true },
@@ -30,8 +30,8 @@ export function menuFor(role: Role): MenuItem[] {
   if (role === 'TEACHER') {
     return [
       { key: 'my-classes', label: 'My Classes', path: '/dashboard/my-classes' },
-      { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable', disabled: true },
-      { key: 'availability', label: 'Availability', path: '/dashboard/availability', disabled: true },
+      { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable' },
+      { key: 'availability', label: 'Availability', path: '/dashboard/availability' },
       { key: 'mock', label: 'Mock Exam Results', path: '/dashboard/mock-results', disabled: true }
     ]
   }
@@ -39,7 +39,7 @@ export function menuFor(role: Role): MenuItem[] {
   return [
     { key: 'report', label: 'Report Card', path: '/dashboard/report-card' },
     { key: 'attendance', label: 'Attendance', path: '/dashboard/attendance' },
-    { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable', disabled: true },
+    { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable' },
     { key: 'grades', label: 'My Grades', path: '/dashboard/grades', disabled: true },
     { key: 'mock', label: 'Mock Exams', path: '/dashboard/mock-exams', disabled: true }
   ]
