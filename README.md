@@ -74,6 +74,13 @@ npm run test:coverage
 #    macOS/Linux:
 #      DATABASE_URL="postgresql://ems:ems@localhost:5432/ems_test?schema=public" npx prisma migrate deploy
 #      RUN_INTEGRATION=1 npm test
+
+# E2E tests (Playwright) start the API and the web app themselves. They only need
+# the database from docker compose and use their own database on it (ems_e2e).
+npm --prefix web ci
+npx playwright install chromium
+npm run test:e2e
+npx playwright show-report      # open the HTML report
 ```
 
 ### Scripts
@@ -83,6 +90,7 @@ npm run test:coverage
 | `npm run build` / `npm start` | Compile to `dist/` and run the compiled server |
 | `npm run lint` / `npm run typecheck` | ESLint and TypeScript checks |
 | `npm test` / `npm run test:coverage` | Vitest (unit, route, integration) and coverage |
+| `npm run test:e2e` | Playwright E2E tests of the web app and the API |
 | `npm run prisma:migrate` / `npm run prisma:validate` | Prisma migrations and schema validation |
 
 ---
@@ -191,6 +199,7 @@ Sprint 2 adds **US-05** (hybrid auto-scheduling, [#21](https://github.com/K1llly
 ```
 .
 ├── api/                  # OpenAPI 3.1 contract (API-first design)
+├── e2e/                  # Playwright E2E tests
 ├── docs/
 │   ├── Sprint-2/         # SRS, NFR, quality measures, UI/UX, architecture
 │   ├── Sprint-3/         # Sprint 3 implementation notes
