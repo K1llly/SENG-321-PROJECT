@@ -256,7 +256,7 @@ export default function TeacherCoursePage() {
                 if (event.target.checked) setGradeType('FINAL')
               }}
             />
-            Make-up (FINAL)
+            <span>Make-up (FINAL)</span>
           </label>
           <button type="submit" className="btn-primary" disabled={!gradeStudent}>
             Save grade

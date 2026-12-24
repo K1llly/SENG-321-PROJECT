@@ -71,9 +71,12 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  teacherCourses CourseTeacher[]
-  enrollments    Enrollment[]
-  availabilities TeacherAvailability[]
+  teacherCourses    CourseTeacher[]
+  enrollments       Enrollment[]
+  availabilities    TeacherAvailability[]
+  mockExamTemplates MockExamTemplate[]
+  mockExamSessions  MockExamSession[]
+  mockExamResults   MockExamResult[]
 }
 
 model InstitutionPreset {
@@ -101,10 +104,11 @@ model Classroom {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  preset        InstitutionPreset? @relation(fields: [presetId], references: [id], onDelete: SetNull)
-  courses       Course[]
-  enrollments   Enrollment[]
-  scheduleSlots ScheduleSlot[]
+  preset           InstitutionPreset? @relation(fields: [presetId], references: [id], onDelete: SetNull)
+  courses          Course[]
+  enrollments      Enrollment[]
+  scheduleSlots    ScheduleSlot[]
+  mockExamSessions MockExamSession[]
 
   @@unique([presetId, name])
 }
@@ -144,11 +148,12 @@ model Enrollment {
   classroomId String   @db.Uuid
   enrolledAt  DateTime @default(now())
 
-  student     User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  classroom   Classroom    @relation(fields: [classroomId], references: [id], onDelete: Cascade)
-  attendance  Attendance[]
-  grades      Grade[]
-  reportCards ReportCard[]
+  student         User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroom       Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  attendance      Attendance[]
+  grades          Grade[]
+  reportCards     ReportCard[]
+  mockExamResults MockExamResult[]
 
   @@unique([studentId, classroomId])
   @@index([classroomId])
@@ -238,4 +243,75 @@ model ScheduleSlot {
   course    Course?   @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
   @@index([classroomId, dayOfWeek])
+}
+
+// US-07 mock exams: a reusable template (sections with question counts and a wrong-answer penalty)
+// is applied to a class as a session; teachers enter correct/wrong counts per student and section.
+model MockExamTemplate {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @unique
+  description       String?
+  wrongPenaltyRatio Int      @default(4)
+  createdById       String?  @db.Uuid
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  createdBy User?                     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  sections  MockExamTemplateSection[]
+  sessions  MockExamSession[]
+}
+
+model MockExamTemplateSection {
+  id            String @id @default(uuid()) @db.Uuid
+  templateId    String @db.Uuid
+  subject       String
+  questionCount Int
+  position      Int
+
+  template MockExamTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  results  MockExamResult[]
+
+  @@unique([templateId, subject])
+  @@index([templateId, position])
+}
+
+model MockExamSession {
+  id                String   @id @default(uuid()) @db.Uuid
+  templateId        String   @db.Uuid
+  classroomId       String   @db.Uuid
+  title             String
+  examDate          DateTime @db.Date
+  affectsFinalGrade Boolean  @default(false)
+  createdById       String?  @db.Uuid
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  template  MockExamTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  classroom Classroom        @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  createdBy User?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  results   MockExamResult[]
+
+  @@index([classroomId, examDate])
+}
+
+model MockExamResult {
+  id           String   @id @default(uuid()) @db.Uuid
+  sessionId    String   @db.Uuid
+  enrollmentId String   @db.Uuid
+  sectionId    String   @db.Uuid
+  correct      Int
+  wrong        Int
+  blank        Int
+  net          Float
+  enteredById  String?  @db.Uuid
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  session    MockExamSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  enrollment Enrollment              @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  section    MockExamTemplateSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  enteredBy  User?                   @relation(fields: [enteredById], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, enrollmentId, sectionId])
+  @@index([enrollmentId])
 }
