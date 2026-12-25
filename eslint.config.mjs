@@ -14,6 +14,6 @@ export default tseslint.config(
     }
   },
   {
-    ignores: ["dist/**", "node_modules/**", "coverage/**", "web/**"]
+    ignores: ["dist/**", "node_modules/**", "coverage/**", "web/**", "playwright-report/**", "test-results/**"]
   }
 );
