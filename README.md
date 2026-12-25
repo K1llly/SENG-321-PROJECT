@@ -21,7 +21,31 @@ Sprint 3 delivers the first working version of the product: an API-first MVP bui
 
 All routers are mounted: `/auth`, `/users`, `/classes`, `/courses`, `/students`, `/setup` and the attendance routes under `/classes/:classId/attendance` and `/students/:studentId/attendance`.
 
-### Run locally
+### One-command Docker Compose (recommended)
+
+Start **PostgreSQL + API + Web app** together with a single command (migrations run automatically; demo users are seeded idempotently when `RUN_SEED=true`):
+
+```bash
+cp .env.example .env            # Windows: copy .env.example .env
+docker compose up --build
+```
+
+| Service | URL |
+| :--- | :--- |
+| Web app (React + Nginx) | http://localhost:8080 |
+| API health check | http://localhost:3000/health |
+| Swagger UI (API docs) | http://localhost:3000/api-docs *(also proxied at http://localhost:8080/api-docs)* |
+
+To reset the database and verify a clean start:
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+See [`docs/Sprint-4/Docker_Run_Guide.md`](docs/Sprint-4/Docker_Run_Guide.md) for environment variables, seeding options and troubleshooting.
+
+### Run locally (without Docker for API/Web)
 ```bash
 # 1) copy the environment template and fill DATABASE_URL / JWT_SECRET
 cp .env.example .env            # Windows: copy .env.example .env
