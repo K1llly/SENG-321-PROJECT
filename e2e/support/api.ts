@@ -6,7 +6,7 @@ export const PASSWORD = process.env.SEED_PASSWORD ?? "Password123!";
 export const MANAGER = { username: "manager_gokay", fullName: "Gökay Göktaş" };
 export const TEACHER = { username: "teacher_ahmet", fullName: "Ahmet Yılmaz" };
 
-export type Method = "GET" | "POST" | "PUT" | "DELETE";
+export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export interface Account {
   id: string;
   username: string;
@@ -144,4 +144,44 @@ export function mockExamAnswers(
     studentId,
     sections: answers.map((answer, index) => ({ sectionId: exam.sectionIds[index], ...answer }))
   };
+}
+
+export const DAYS = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"] as const;
+export type Day = (typeof DAYS)[number];
+
+// The eight lesson periods of a day; period 1 is the first.
+const PERIOD_STARTS = ["08:00", "08:45", "09:30", "10:15", "11:00", "11:45", "12:30", "13:15"];
+const PERIOD_ENDS = [...PERIOD_STARTS.slice(1), "14:00"];
+
+export function lesson(dayOfWeek: Day, period: number) {
+  return { dayOfWeek, startTime: PERIOD_STARTS[period - 1], endTime: PERIOD_ENDS[period - 1] };
+}
+
+export type Lesson = ReturnType<typeof lesson>;
+
+// Availability in which the teacher is only free in the given lessons.
+export function onlyFreeAt(free: Lesson[]) {
+  const isFree = (item: Lesson) =>
+    free.some((other) => other.dayOfWeek === item.dayOfWeek && other.startTime === item.startTime);
+  return {
+    slots: DAYS.flatMap((day) =>
+      PERIOD_STARTS.map((_, index) => {
+        const item = lesson(day, index + 1);
+        return { ...item, status: isFree(item) ? "AVAILABLE" : "UNAVAILABLE" };
+      })
+    )
+  };
+}
+
+export interface Timetable {
+  status: "DRAFT" | "PUBLISHED";
+  slots: (Lesson & { id: string; courseId: string; isPinned: boolean })[];
+}
+
+// There is one timetable for the whole institution, so each scheduling test starts with an empty one.
+export async function clearTimetable(manager: ApiUser): Promise<void> {
+  const { slots } = await manager.must<Timetable>("GET", "/schedule");
+  for (const slot of slots) {
+    await manager.must("DELETE", `/schedule/slots/${slot.id}`);
+  }
 }
