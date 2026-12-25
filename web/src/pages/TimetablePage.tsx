@@ -363,7 +363,7 @@ export default function TimetablePage() {
                   checked={formPinned}
                   onChange={(event) => setFormPinned(event.target.checked)}
                 />
-                Pin this slot (hard lock)
+                {' '}Pin this slot (hard lock)
               </label>
               <button type="submit" className="btn-primary" disabled={busy || !formCourse}>
                 Place slot

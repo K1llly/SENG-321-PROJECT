@@ -576,7 +576,10 @@ export async function deleteScheduleSlot(requester: AuthUser, slotId: string) {
   return { id: slotId, deleted: true };
 }
 
-function findScheduleConflicts(rows: ScheduleSlotWithRelations[]): string[] {
+function findScheduleConflicts(
+  rows: ScheduleSlotWithRelations[],
+  availability: Record<string, AvailabilityStatus>
+): string[] {
   const placed: PlacedSlot[] = [];
   for (const row of rows) {
     const period = findSchedulePeriod(row.startTime, row.endTime);
@@ -598,7 +601,7 @@ function findScheduleConflicts(rows: ScheduleSlotWithRelations[]): string[] {
   for (let index = 0; index < placed.length; index += 1) {
     const candidate = placed[index] as PlacedSlot;
     const others = placed.filter((_, otherIndex) => otherIndex !== index);
-    conflicts.push(...validatePlacement(candidate, others, { hours: 1 }));
+    conflicts.push(...validatePlacement(candidate, others, { hours: 1, availability }));
   }
   return [...new Set(conflicts)];
 }
@@ -613,7 +616,16 @@ export async function publishSchedule(requester: AuthUser) {
   if (slots.length === 0) {
     throw new HttpError(400, "An empty schedule cannot be published", "EMPTY_SCHEDULE");
   }
-  const conflicts = findScheduleConflicts(slots);
+  const teacherIds = [
+    ...new Set(
+      slots.flatMap((slot) => slot.course?.teachers.map((assignment) => assignment.teacher.id) ?? [])
+    )
+  ];
+  const availabilityRows =
+    teacherIds.length > 0
+      ? await prisma.teacherAvailability.findMany({ where: { teacherId: { in: teacherIds } } })
+      : [];
+  const conflicts = findScheduleConflicts(slots, availabilityFromRows(availabilityRows));
   if (conflicts.length > 0) {
     throw new HttpError(
       409,
