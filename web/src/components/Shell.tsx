@@ -178,7 +178,7 @@ function SidebarContent({
         )}
       </nav>
       <p className="px-4 py-4 text-xs leading-relaxed text-slate-500">
-        Grey items are placeholders outside the Sprint 3 API.
+        Grey items are placeholders outside the current API.
       </p>
     </div>
   )

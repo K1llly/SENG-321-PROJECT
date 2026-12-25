@@ -1,15 +1,23 @@
 import type {
   AttendanceStatus,
   AuthToken,
+  AutoFillCourseConfig,
+  AutoFillResult,
   ClassDetail,
   ClassRoom,
   Course,
+  DayOfWeek,
   Enrollment,
   ExamConfig,
   InstitutionPreset,
   PresetTemplate,
   ReportCard,
+  ScheduleResponse,
+  ScheduleSlot,
+  ScheduleStatus,
   StudentAttendance,
+  TeacherAvailability,
+  TeacherAvailabilitySlot,
   User
 } from '../types'
 
@@ -101,6 +109,9 @@ const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
 const put = <T>(path: string, body: unknown) =>
   request<T>(path, { method: 'PUT', body: JSON.stringify(body) })
+const patch = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: 'PATCH', body: JSON.stringify(body) })
+const del = <T>(path: string) => request<T>(path, { method: 'DELETE' })
 
 export const api = {
   login: (username: string, password: string) =>
@@ -164,5 +175,37 @@ export const api = {
       payload: { date: string; records: Array<{ studentId: string; status: AttendanceStatus }> }
     ) => post<unknown>(`/classes/${classId}/attendance`, payload),
     student: (studentId: string) => get<StudentAttendance>(`/students/${studentId}/attendance`)
+  },
+
+  availability: {
+    me: () => get<TeacherAvailability>('/teachers/me/availability'),
+    setMe: (slots: TeacherAvailabilitySlot[]) =>
+      put<TeacherAvailability>('/teachers/me/availability', { slots }),
+    get: (teacherId: string) => get<TeacherAvailability>(`/teachers/${teacherId}/availability`),
+    set: (teacherId: string, slots: TeacherAvailabilitySlot[]) =>
+      put<TeacherAvailability>(`/teachers/${teacherId}/availability`, { slots })
+  },
+
+  schedule: {
+    get: () => get<ScheduleResponse>('/schedule'),
+    autoFill: (courses?: AutoFillCourseConfig[]) =>
+      post<AutoFillResult>('/schedule/auto-fill', courses ? { courses } : {}),
+    createSlot: (payload: {
+      courseId: string
+      dayOfWeek: DayOfWeek
+      startTime: string
+      endTime: string
+      isPinned?: boolean
+    }) => post<ScheduleSlot>('/schedule/slots', payload),
+    pin: (slotId: string, isPinned: boolean) =>
+      patch<{ id: string; isPinned: boolean }>(`/schedule/slots/${slotId}/pin`, { isPinned }),
+    remove: (slotId: string) => del<{ id: string; deleted: boolean }>(`/schedule/slots/${slotId}`),
+    publish: () =>
+      post<{
+        planId: string
+        status: ScheduleStatus
+        publishedAt: string
+        slotCount: number
+      }>('/schedule/publish')
   }
 }
