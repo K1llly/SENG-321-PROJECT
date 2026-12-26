@@ -477,6 +477,24 @@ describe("publishSchedule", () => {
     });
   });
 
+  it("rejects a schedule that places a teacher on a newly unavailable period", async () => {
+    prismaMock.scheduleSlot.findMany.mockResolvedValue([slotRow]);
+    prismaMock.teacherAvailability.findMany.mockResolvedValue([
+      {
+        teacherId: "t1",
+        dayOfWeek: "MONDAY",
+        startTime: "08:00",
+        endTime: "08:45",
+        status: "UNAVAILABLE"
+      }
+    ]);
+
+    await expect(publishSchedule(manager)).rejects.toMatchObject({
+      status: 409,
+      code: "SCHEDULE_CONFLICT"
+    });
+  });
+
   it("rejects non-managers", async () => {
     await expect(publishSchedule(student)).rejects.toMatchObject({ status: 403 });
   });
