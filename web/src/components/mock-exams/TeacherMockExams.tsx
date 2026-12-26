@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Badge, Card, Empty, Loading, Table } from '../ui'
 import { api } from '../../lib/api'
+import { penaltyLabel } from '../../lib/mockExams'
 import type {
   MockExamSessionDetail,
   MockExamSessionSummary,
@@ -135,7 +136,7 @@ export function TeacherMockExams() {
           {detail && (
             <Card
               title={detail.title}
-              subtitle={`${detail.classroom.name} - ${detail.examDate} - ${detail.template.name} (${detail.template.totalQuestions} questions, ${detail.template.wrongPenaltyRatio} wrong = 1 correct)`}
+              subtitle={`${detail.classroom.name} - ${detail.examDate} - ${detail.template.name} (${detail.template.totalQuestions} questions, ${penaltyLabel(detail.template.wrongPenaltyRatio)})`}
               actions={
                 detail.affectsFinalGrade ? <Badge tone="amber">Affects final grade</Badge> : <Badge tone="slate">Practice only</Badge>
               }

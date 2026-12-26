@@ -105,7 +105,7 @@ export function SessionCreator({ templates, classes, policy, onCreated }: Readon
                 onChange={(event) => setAffectsFinalGrade(event.target.checked)}
                 disabled={!impactAllowed || busy}
               />
-              Count this exam towards the final grade
+              {' '}Count this exam towards the final grade
             </label>
             {policy && !policy.affectsFinalGradeAllowed && (
               <p className="text-xs text-muted">{policy.reason ?? 'This institution does not allow mock exams to affect final grades.'}</p>

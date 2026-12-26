@@ -76,4 +76,104 @@ test.describe("Mock exam UI flow (US-07)", () => {
     await expect(studentCard.getByRole("row", { name: /Math/ })).toContainText("12.67");
     await expect(studentCard).toContainText("18.33");
   });
+
+  test("manager editing a template exits edit mode and keeps the saved name", async ({ page }) => {
+    const templateName = unique("Editable Template");
+    const renamed = `${templateName} v2`;
+
+    await loginAs(page, MANAGER.username);
+    await page.getByRole("link", { name: "Mock Exams", exact: true }).click();
+    const form = card(page, "New mock exam template");
+    await form.getByLabel("Template name").fill(templateName);
+    await form.getByLabel("Subject").nth(0).fill("Math");
+    await form.getByLabel("Question count").nth(0).fill("10");
+    await form.getByRole("button", { name: "Create template" }).click();
+    await expectMessage(page, "Template created.");
+
+    const row = page.getByRole("row", { name: new RegExp(templateName) });
+    await expect(row).toBeVisible();
+    await row.getByRole("button", { name: "Edit" }).click();
+    const editForm = card(page, "Edit template");
+    await editForm.getByLabel("Template name").fill(renamed);
+    await editForm.getByRole("button", { name: "Save template" }).click();
+    await expectMessage(page, "Template updated.");
+
+    await expect(card(page, "Edit template")).toHaveCount(0);
+    const freshForm = card(page, "New mock exam template");
+    await expect(freshForm).toBeVisible();
+    await expect(freshForm.getByLabel("Template name")).toHaveValue("");
+    await expect(page.getByRole("row", { name: new RegExp(renamed) })).toBeVisible();
+  });
+
+  test("creating a template preserves a half-filled session form", async ({ page }) => {
+    const templateName = unique("Second Template");
+    await manager.must("POST", "/mock-exams/templates", {
+      name: unique("Starter Template"),
+      wrongPenaltyRatio: 4,
+      sections: [{ subject: "Math", questionCount: 10 }]
+    });
+
+    await loginAs(page, MANAGER.username);
+    await page.getByRole("link", { name: "Mock Exams", exact: true }).click();
+    const sessionForm = card(page, "New mock exam session");
+    await sessionForm.getByLabel("Title").fill("Half-filled session");
+    await sessionForm.getByLabel("Exam date").fill("2026-12-21");
+
+    const templateForm = card(page, "New mock exam template");
+    await templateForm.getByLabel("Template name").fill(templateName);
+    await templateForm.getByLabel("Subject").nth(0).fill("Science");
+    await templateForm.getByLabel("Question count").nth(0).fill("10");
+    await templateForm.getByRole("button", { name: "Create template" }).click();
+    await expectMessage(page, "Template created.");
+
+    const sessionAfter = card(page, "New mock exam session");
+    await expect(sessionAfter.getByLabel("Title")).toHaveValue("Half-filled session");
+    await expect(sessionAfter.getByLabel("Exam date")).toHaveValue("2026-12-21");
+  });
+
+  test("teacher can save partial results without filling missing sections", async ({ page }) => {
+    const examDate = "2026-12-20";
+    const sessionTitle = unique("Partial Session");
+    const templateName = unique("No Penalty Template");
+    const template = await manager.must<{ id: string }>("POST", "/mock-exams/templates", {
+      name: templateName,
+      wrongPenaltyRatio: 0,
+      sections: [
+        { subject: "Math", questionCount: 20 },
+        { subject: "Science", questionCount: 10 }
+      ]
+    });
+    await manager.must("POST", "/mock-exams/sessions", {
+      templateId: template.id,
+      classroomId: room.classId,
+      title: sessionTitle,
+      examDate
+    });
+
+    await loginAs(page, room.teacher.username);
+    await page.getByRole("link", { name: "Mock Exam Results", exact: true }).click();
+    await expect(page.getByRole("heading", { name: sessionTitle })).toBeVisible();
+    const detailCard = page
+      .locator("section.card")
+      .filter({ has: page.getByRole("heading", { name: sessionTitle, exact: true }) });
+    await expect(detailCard).toContainText("30 questions, No penalty");
+
+    const studentRow = page.getByRole("row", { name: new RegExp(room.student.fullName) });
+    await studentRow.getByRole("button", { name: "Enter results" }).click();
+    const resultForm = card(page, `Enter results - ${room.student.fullName}`);
+    await resultForm.getByLabel("Math correct").fill("14");
+    await resultForm.getByLabel("Math wrong").fill("4");
+    await resultForm.getByRole("button", { name: "Save results" }).click();
+    await expectMessage(page, "Results saved.");
+
+    const updatedRow = page.getByRole("row", { name: new RegExp(room.student.fullName) });
+    await expect(updatedRow).toContainText("Partial");
+    await expect(updatedRow).not.toContainText("Complete");
+    await updatedRow.getByRole("button", { name: "Edit results" }).click();
+
+    const editForm = card(page, `Enter results - ${room.student.fullName}`);
+    await expect(editForm.getByLabel("Math correct")).toHaveValue("14");
+    await expect(editForm.getByLabel("Science correct")).toHaveValue("");
+    await expect(editForm.getByLabel("Science wrong")).toHaveValue("");
+  });
 });

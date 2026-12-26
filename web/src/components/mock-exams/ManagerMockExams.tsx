@@ -25,8 +25,8 @@ export function ManagerMockExams() {
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true)
     try {
       const [templateList, sessionList, classList, activePolicy] = await Promise.all([
         api.mockExams.templates(),
@@ -42,7 +42,7 @@ export function ManagerMockExams() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Failed to load mock exams')
     } finally {
-      setLoading(false)
+      if (showLoading) setLoading(false)
     }
   }, [])
 
@@ -51,7 +51,7 @@ export function ManagerMockExams() {
   }, [load])
 
   async function afterChange(text: string): Promise<void> {
-    await load()
+    await load(false)
     setMessage(text)
   }
 
