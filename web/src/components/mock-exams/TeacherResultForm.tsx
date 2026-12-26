@@ -19,8 +19,8 @@ function initialAnswers(student: MockExamStudentResultRow): Record<string, Answe
   const answers: Record<string, AnswerDraft> = {}
   for (const section of student.sections) {
     answers[section.sectionId] = {
-      correct: section.correct === null ? '0' : String(section.correct),
-      wrong: section.wrong === null ? '0' : String(section.wrong)
+      correct: section.correct === null ? '' : String(section.correct),
+      wrong: section.wrong === null ? '' : String(section.wrong)
     }
   }
   return answers
@@ -40,18 +40,21 @@ export function TeacherResultForm({ session, student, onSaved }: Readonly<Teache
   function update(sectionId: string, patch: Partial<AnswerDraft>) {
     setAnswers((previous) => ({
       ...previous,
-      [sectionId]: { ...(previous[sectionId] ?? { correct: '0', wrong: '0' }), ...patch }
+      [sectionId]: { ...(previous[sectionId] ?? { correct: '', wrong: '' }), ...patch }
     }))
   }
 
   const rows = session.sections.map((section) => {
-    const draft = answers[section.id] ?? { correct: '0', wrong: '0' }
-    const correct = Number(draft.correct)
-    const wrong = Number(draft.wrong)
-    const preview = previewScore(section.questionCount, correct, wrong, ratio)
-    return { section, draft, correct, wrong, preview }
+    const draft = answers[section.id] ?? { correct: '', wrong: '' }
+    const correctText = draft.correct.trim()
+    const wrongText = draft.wrong.trim()
+    const entered = correctText !== '' || wrongText !== ''
+    const correct = correctText === '' ? 0 : Number(correctText)
+    const wrong = wrongText === '' ? 0 : Number(wrongText)
+    const preview = entered ? previewScore(section.questionCount, correct, wrong, ratio) : null
+    return { section, draft, entered, correct, wrong, preview }
   })
-  const invalid = rows.some((row) => !row.preview.valid)
+  const invalid = rows.some((row) => row.entered && !(row.preview?.valid ?? false))
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -60,13 +63,18 @@ export function TeacherResultForm({ session, student, onSaved }: Readonly<Teache
       setError('Correct + wrong cannot exceed the question count and cannot be negative.')
       return
     }
+    const enteredRows = rows.filter((row) => row.entered)
+    if (enteredRows.length === 0) {
+      setError('Enter at least one section result.')
+      return
+    }
     setBusy(true)
     try {
       await api.mockExams.saveResults(session.id, {
         results: [
           {
             studentId: student.studentId,
-            sections: rows.map((row) => ({
+            sections: enteredRows.map((row) => ({
               sectionId: row.section.id,
               correct: row.correct,
               wrong: row.wrong
@@ -116,7 +124,7 @@ export function TeacherResultForm({ session, student, onSaved }: Readonly<Teache
                         value={draft.correct}
                         onChange={(event) => update(section.id, { correct: event.target.value })}
                         aria-label={`${section.subject} correct`}
-                        required
+                        placeholder="0"
                       />
                     </Field>
                   </td>
@@ -130,15 +138,15 @@ export function TeacherResultForm({ session, student, onSaved }: Readonly<Teache
                         value={draft.wrong}
                         onChange={(event) => update(section.id, { wrong: event.target.value })}
                         aria-label={`${section.subject} wrong`}
-                        required
+                        placeholder="0"
                       />
                     </Field>
                   </td>
-                  <td className={`px-3 py-2 ${preview.valid ? '' : 'text-red-600'}`}>
-                    {preview.valid ? preview.blank : 'invalid'}
+                  <td className={`px-3 py-2 ${preview && !preview.valid ? 'text-red-600' : ''}`}>
+                    {preview ? (preview.valid ? preview.blank : 'invalid') : '-'}
                   </td>
-                  <td className={`px-3 py-2 font-semibold ${preview.valid ? '' : 'text-red-600'}`}>
-                    {preview.valid ? preview.net.toFixed(2) : 'invalid'}
+                  <td className={`px-3 py-2 font-semibold ${preview && !preview.valid ? 'text-red-600' : ''}`}>
+                    {preview ? (preview.valid ? preview.net.toFixed(2) : 'invalid') : '-'}
                   </td>
                 </tr>
               ))}

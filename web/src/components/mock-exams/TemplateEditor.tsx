@@ -95,6 +95,7 @@ export function TemplateEditor({ editing, onSaved, onCancelEdit }: Readonly<Temp
     try {
       if (editing) {
         await api.mockExams.updateTemplate(editing.id, payload)
+        onCancelEdit()
         await onSaved('Template updated.')
       } else {
         await api.mockExams.createTemplate(payload)

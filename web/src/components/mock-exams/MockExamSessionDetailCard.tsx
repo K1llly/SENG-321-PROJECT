@@ -1,4 +1,5 @@
 import { Badge, Card, Empty, Table } from '../ui'
+import { penaltyLabel } from '../../lib/mockExams'
 import type { MockExamSessionDetail } from '../../types'
 
 interface MockExamSessionDetailCardProps {
@@ -20,7 +21,7 @@ export function MockExamSessionDetailCard({ detail }: Readonly<MockExamSessionDe
   return (
     <Card
       title={detail.title}
-      subtitle={`${detail.classroom.name} - ${detail.examDate} - ${detail.template.name} (${detail.template.totalQuestions} questions, ${detail.template.wrongPenaltyRatio} wrong = 1 correct)`}
+      subtitle={`${detail.classroom.name} - ${detail.examDate} - ${detail.template.name} (${detail.template.totalQuestions} questions, ${penaltyLabel(detail.template.wrongPenaltyRatio)})`}
       actions={
         <div className="flex flex-wrap gap-1">
           {detail.affectsFinalGrade && <Badge tone="amber">Affects final grade</Badge>}
