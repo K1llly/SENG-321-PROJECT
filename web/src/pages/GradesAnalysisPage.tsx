@@ -182,9 +182,16 @@ function SearchableSelect({
                   key={`${option.value}-${index}`}
                   id={`${listboxId}-option-${index}`}
                   role="option"
+                  tabIndex={-1}
                   aria-selected={option.value === value}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => choose(option)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault()
+                      choose(option)
+                    }
+                  }}
                   onMouseEnter={() => setHighlighted(index)}
                   className={`cursor-pointer px-3 py-2 text-sm ${
                     index === activeIndex ? 'bg-primary-50 text-primary-700' : 'text-ink'
@@ -686,7 +693,7 @@ export default function GradesAnalysisPage() {
                     if (event.target.checked) setExamName('FINAL')
                   }}
                 />
-                Make-up (FINAL)
+                {' '}Make-up (FINAL)
               </label>
               <button type="submit" className="btn-primary" disabled={busy}>
                 Save grade

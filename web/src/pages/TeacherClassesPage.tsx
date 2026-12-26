@@ -10,6 +10,29 @@ interface ClassWithCourses {
   courses: Course[]
 }
 
+function isAssignedToTeacher(course: Course, teacherId: string | undefined): boolean {
+  return (course.teachers ?? []).some((assignment) => assignment.teacherId === teacherId)
+}
+
+async function loadClassWithAssignedCourses(
+  classroom: ClassRoom,
+  teacherId: string | undefined
+): Promise<ClassWithCourses> {
+  const courses = await api.classes.courses(classroom.id)
+  return {
+    classroom,
+    courses: courses.filter((course) => isAssignedToTeacher(course, teacherId))
+  }
+}
+
+async function loadAssignedClasses(teacherId: string | undefined): Promise<ClassWithCourses[]> {
+  const classes = await api.classes.list()
+  const withCourses = await Promise.all(
+    classes.map((classroom) => loadClassWithAssignedCourses(classroom, teacherId))
+  )
+  return withCourses.filter((entry) => entry.courses.length > 0)
+}
+
 export default function TeacherClassesPage() {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -21,17 +44,9 @@ export default function TeacherClassesPage() {
     let active = true
     void (async () => {
       try {
-        const classes = await api.classes.list()
-        const withCourses = await Promise.all(
-          classes.map(async (classroom) => ({
-            classroom,
-            courses: (await api.classes.courses(classroom.id)).filter((course) =>
-              (course.teachers ?? []).some((assignment) => assignment.teacherId === user?.id)
-            )
-          }))
-        )
+        const withCourses = await loadAssignedClasses(user?.id)
         if (active) {
-          setRows(withCourses.filter((entry) => entry.courses.length > 0))
+          setRows(withCourses)
           setError(null)
         }
       } catch (cause) {
