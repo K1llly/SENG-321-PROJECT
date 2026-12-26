@@ -2,16 +2,16 @@
 
 Issue: [#72](https://github.com/K1llly/SENG-321-PROJECT/issues/72) (S4-08, SCRUM-45).
 
-> **Status: partly complete.** All flows on `main` are covered. Mock exams (US-07) are tested through the API, because they have no screens yet. Scheduling (US-05) is still open until [#82](https://github.com/K1llly/SENG-321-PROJECT/pull/82) is merged (section 4).
+> **Status: complete for every flow that has an API or a screen.** Scheduling (US-05) is tested through the web app. Mock exams (US-07) are tested through the API, because they have no screens yet (section 4).
 
 ## 1. Result
 
-**61 of 61 tests passed** in 11.4 seconds, with no retries.
+**83 of 83 tests passed** in 21.6 seconds, with no retries.
 
 | Item | Value |
 |---|---|
-| Tested commit | `323de42` (branch `feature/S4-08-e2e`, includes `main` at `57c273c`) |
-| Date | 24 December 2026 |
+| Tested commit | `86b73ea` (branch `feature/S4-08-scheduling-e2e`, includes `main` at `0a26bb3`) |
+| Date | 26 December 2026 |
 | Where | Clean clone on a local macOS machine |
 | Browser | Google Chrome 159, headless |
 | Test tool | Playwright 1.66.1, Node.js 26.14 |
@@ -30,8 +30,18 @@ The CI job uses Node.js 20, Playwright's own Chromium and a PostgreSQL 16 servic
 | Manager | US-06, US-02 | Setup wizard; create a student account, class and course; assign a teacher; enroll a student; a full class accepts nobody else | 2 |
 | Teacher | US-04, US-03 | Weights must add up to 100%; grade and make-up entry; attendance and correcting the same day | 3 |
 | Student | US-04, US-03 | Report card goes from `FAILED` (34.00) to `PASSED` (64.00) after a make-up; attendance counts and the absence warning | 2 |
+| Scheduling | US-05 | See below | 6 |
 | Mock exams (API) | US-07 | See below | 6 |
-| Permissions | All | 41 requests that must return `403`, 14 of them for mock exams; the assigned teacher can do the same actions; a student gets no data on a manager page | 43 |
+| Permissions | All | 57 requests that must return `403`, 14 of them for mock exams and 16 for scheduling; the assigned teacher can do the same actions; a student gets no data on a manager page | 59 |
+
+**Scheduling.** The tests use the availability and timetable pages:
+
+- A teacher closes a period. It is still closed after a reload, the manager sees it, and auto-fill does not use it.
+- Auto-fill keeps a pinned lesson and only adds the missing hours, also when it runs twice. The manager can unpin and delete a lesson.
+- A lesson that does not fit is listed under "Unplaced blocks" with the reason.
+- A teacher cannot be placed in two classes at the same time or in a closed period.
+- The teacher and the student see nothing while the timetable is a draft. After publishing they see only their own lessons, and a later change makes it a draft again.
+- A timetable in which a teacher is booked twice cannot be published (checked through the API).
 
 **Mock exams.** The tests sign in as each role and send the same requests a screen would send:
 
@@ -46,8 +56,8 @@ The `403` requests are sent directly to the API, because the web app hides these
 
 ## 3. How reliable the tests are
 
-- **Stability:** the suite ran three times in a row, 183 of 183 passed.
-- **They catch real bugs:** seven bugs were added to a separate copy of the code, one at a time, and each one made a test fail. The first three were checked on 23 December and the mock exam bugs on 24 December.
+- **Stability:** on 25 December the suite ran three times in separate clean clones, 249 of 249 passed. The result above is a new run after #82 was merged.
+- **They catch real bugs:** 16 bugs were added to a separate copy of the code, one at a time, and each one made a test fail. The first three were checked on 23 December, the mock exam bugs on 24 December and the scheduling bugs on 25 December.
 
 | Added bug | Failing test |
 |---|---|
@@ -58,12 +68,20 @@ The `403` requests are sent directly to the API, because the web app hides these
 | The total net adds up the rounded section nets | Mock exams: a student sees only their own |
 | The final grade lock is not applied when an exam is read | Mock exams: only private courses |
 | Any teacher can save mock exam results | Mock exams: a teacher of another class |
+| Auto-fill counts pinned hours again | Scheduling: auto-fill keeps pinned lessons |
+| Auto-fill deletes pinned lessons | Scheduling: auto-fill keeps pinned lessons |
+| Teacher availability is ignored | Scheduling: unavailable period, unplaced lesson, refused lesson |
+| A teacher can be booked twice at the same time | Scheduling: double booking, publishing |
+| Publishing does not check for conflicts | Scheduling: a double-booked timetable |
+| Students see the draft timetable | Scheduling: visible only after publishing |
+| A teacher sees every class's lessons | Scheduling: visible only after publishing |
+| A new lesson leaves the timetable published | Scheduling: visible only after publishing |
+| A teacher can read another teacher's availability | Permissions: another teacher's availability |
 
 ## 4. Open items
 
 | Item | Waiting for |
 |---|---|
-| Scheduling tests (US-05): availability, auto-fill, pinning, publishing, teacher and student timetables | [#82](https://github.com/K1llly/SENG-321-PROJECT/pull/82) on `main` |
 | Mock exam tests through the web app (US-07) | The mock exam screens; the API flow is covered until then |
 
 Not covered: other browsers, phone screen sizes, and the live site. The suite deletes its data, so it must never run against the live database.
@@ -74,7 +92,7 @@ Requirements: Node.js 20 or newer, and Docker.
 
 ```bash
 cp .env.example .env            # only if .env does not exist yet
-docker compose up -d
+docker compose up -d db
 npm ci
 npm --prefix web ci
 npx playwright install chromium
