@@ -10,8 +10,15 @@ import type {
   Enrollment,
   ExamConfig,
   InstitutionPreset,
+  MockExamPolicy,
+  MockExamSessionDetail,
+  MockExamSessionSummary,
+  MockExamTemplate,
+  MockExamTemplateInput,
   PresetTemplate,
   ReportCard,
+  SaveMockExamResultsInput,
+  StudentMockExamResults,
   ScheduleResponse,
   ScheduleSlot,
   ScheduleStatus,
@@ -207,5 +214,33 @@ export const api = {
         publishedAt: string
         slotCount: number
       }>('/schedule/publish')
+  },
+
+  mockExams: {
+    policy: () => get<MockExamPolicy>('/mock-exams/policy'),
+    templates: () => get<MockExamTemplate[]>('/mock-exams/templates'),
+    createTemplate: (payload: MockExamTemplateInput) =>
+      post<MockExamTemplate>('/mock-exams/templates', payload),
+    updateTemplate: (templateId: string, payload: MockExamTemplateInput) =>
+      put<MockExamTemplate>(`/mock-exams/templates/${templateId}`, payload),
+    deleteTemplate: (templateId: string) => del<void>(`/mock-exams/templates/${templateId}`),
+    sessions: (classId?: string) =>
+      get<MockExamSessionSummary[]>(
+        `/mock-exams/sessions${classId ? `?classId=${encodeURIComponent(classId)}` : ''}`
+      ),
+    createSession: (payload: {
+      templateId: string
+      classroomId: string
+      title: string
+      examDate: string
+      affectsFinalGrade: boolean
+    }) => post<MockExamSessionSummary>('/mock-exams/sessions', payload),
+    session: (sessionId: string) =>
+      get<MockExamSessionDetail>(`/mock-exams/sessions/${sessionId}`),
+    deleteSession: (sessionId: string) => del<void>(`/mock-exams/sessions/${sessionId}`),
+    saveResults: (sessionId: string, payload: SaveMockExamResultsInput) =>
+      put<MockExamSessionDetail>(`/mock-exams/sessions/${sessionId}/results`, payload),
+    studentResults: (studentId: string) =>
+      get<StudentMockExamResults>(`/students/${studentId}/mock-exam-results`)
   }
 }

@@ -8,6 +8,7 @@ import ClassDetailPage from './pages/ClassDetailPage'
 import ClassesPage from './pages/ClassesPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
+import MockExamsPage from './pages/MockExamsPage'
 import OrganizationPage from './pages/OrganizationPage'
 import StudentAttendancePage from './pages/StudentAttendancePage'
 import StudentReportPage from './pages/StudentReportPage'
@@ -65,6 +66,8 @@ export default function App() {
         <Route path="/dashboard/setup" element={<Navigate to="/dashboard/organization" replace />} />
         <Route path="/dashboard/timetable" element={<TimetablePage />} />
         <Route path="/dashboard/availability" element={<AvailabilityPage />} />
+        <Route path="/dashboard/mock-exams" element={<MockExamsPage />} />
+        <Route path="/dashboard/mock-results" element={<MockExamsPage />} />
         <Route path="/dashboard/my-classes" element={<TeacherClassesPage />} />
         <Route
           path="/dashboard/my-classes/:classId/courses/:courseId"

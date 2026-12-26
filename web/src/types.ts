@@ -243,3 +243,134 @@ export interface AutoFillResult {
   placed: AutoFillPlaced[]
   unplaced: AutoFillUnplaced[]
 }
+
+export type MockExamPenaltyRatio = 0 | 3 | 4
+
+export interface MockExamPolicy {
+  institutionType: string | null
+  affectsFinalGradeAllowed: boolean
+  reason: string | null
+}
+
+export interface MockExamTemplateSection {
+  id: string
+  subject: string
+  questionCount: number
+  position?: number
+}
+
+export interface MockExamTemplate {
+  id: string
+  name: string
+  description: string | null
+  wrongPenaltyRatio: number
+  totalQuestions: number
+  sections: MockExamTemplateSection[]
+  sessionCount: number
+  inUse: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface MockExamTemplateInput {
+  name: string
+  description?: string
+  wrongPenaltyRatio: MockExamPenaltyRatio
+  sections: Array<{ subject: string; questionCount: number }>
+}
+
+export interface MockExamTemplateRef {
+  id: string
+  name: string
+  wrongPenaltyRatio: number
+  totalQuestions: number
+}
+
+export interface MockExamClassroom {
+  id: string
+  name: string
+}
+
+export interface MockExamSessionSummary {
+  id: string
+  title: string
+  examDate: string
+  affectsFinalGrade: boolean
+  classroom: MockExamClassroom
+  template: MockExamTemplateRef
+  participantCount: number | null
+  createdAt: string
+}
+
+export interface MockExamSectionResult {
+  sectionId: string
+  subject: string
+  questionCount: number
+  correct: number | null
+  wrong: number | null
+  blank: number | null
+  net: number | null
+}
+
+export interface MockExamStudentResultRow {
+  studentId: string
+  fullName: string
+  username: string
+  hasResults: boolean
+  complete: boolean
+  sections: MockExamSectionResult[]
+  totalCorrect: number
+  totalWrong: number
+  totalBlank: number
+  totalNet: number
+}
+
+export interface MockExamSessionSection {
+  id: string
+  subject: string
+  questionCount: number
+  position: number
+  averageNet: number | null
+}
+
+export interface MockExamSessionDetail extends MockExamSessionSummary {
+  sections: MockExamSessionSection[]
+  averageNet: number | null
+  students: MockExamStudentResultRow[]
+}
+
+export interface MockExamHistorySection {
+  sectionId: string
+  subject: string
+  questionCount: number
+  correct: number
+  wrong: number
+  blank: number
+  net: number
+}
+
+export interface MockExamHistorySession {
+  id: string
+  title: string
+  examDate: string
+  affectsFinalGrade: boolean
+  classroom: MockExamClassroom
+  template: MockExamTemplateRef
+  sections: MockExamHistorySection[]
+  totalCorrect: number
+  totalWrong: number
+  totalBlank: number
+  totalNet: number
+}
+
+export interface StudentMockExamResults {
+  studentId: string
+  sessions: MockExamHistorySession[]
+}
+
+export interface SaveMockExamResultsInput {
+  results: Array<{
+    studentId: string
+    sections: Array<{ sectionId: string; correct: number; wrong: number }>
+  }>
+}
