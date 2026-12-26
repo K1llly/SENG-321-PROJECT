@@ -13,6 +13,12 @@ router.post(
   asyncHandler(controller.recordAttendanceHandler)
 );
 router.get(
+  "/attendance/overview",
+  authenticate,
+  authorize("MANAGER"),
+  asyncHandler(controller.getAttendanceOverviewHandler)
+);
+router.get(
   "/students/:studentId/attendance",
   authenticate,
   asyncHandler(controller.getStudentAttendanceHandler)

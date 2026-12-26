@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert, Card, Empty, Loading, Table } from '../components/ui'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import type { ClassRoom, Course } from '../types'
 
 interface ClassWithCourses {
@@ -11,6 +12,7 @@ interface ClassWithCourses {
 
 export default function TeacherClassesPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [rows, setRows] = useState<ClassWithCourses[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -23,11 +25,13 @@ export default function TeacherClassesPage() {
         const withCourses = await Promise.all(
           classes.map(async (classroom) => ({
             classroom,
-            courses: await api.classes.courses(classroom.id)
+            courses: (await api.classes.courses(classroom.id)).filter((course) =>
+              (course.teachers ?? []).some((assignment) => assignment.teacherId === user?.id)
+            )
           }))
         )
         if (active) {
-          setRows(withCourses)
+          setRows(withCourses.filter((entry) => entry.courses.length > 0))
           setError(null)
         }
       } catch (cause) {
@@ -39,7 +43,7 @@ export default function TeacherClassesPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [user?.id])
 
   if (loading) {
     return <Loading />

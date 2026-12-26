@@ -30,5 +30,10 @@ export const studentAttendanceQuerySchema = z.object({
   classId: z.string().uuid().optional()
 });
 
+export const attendanceOverviewQuerySchema = z.object({
+  classId: z.string().uuid().optional()
+});
+
 export type RecordAttendanceInput = z.infer<typeof recordAttendanceSchema>;
 export type StudentAttendanceQuery = z.infer<typeof studentAttendanceQuerySchema>;
+export type AttendanceOverviewQuery = z.infer<typeof attendanceOverviewQuerySchema>;

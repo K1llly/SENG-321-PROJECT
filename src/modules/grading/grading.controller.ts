@@ -7,9 +7,17 @@ import {
   courseIdParamSchema,
   reportCardQuerySchema,
   studentIdParamSchema,
-  updateExamConfigSchema
+  updateExamConfigSchema,
+  updateGradeScaleSchema
 } from "./grading.schema";
-import { addGrade, getExamConfig, getReportCard, updateExamConfig } from "./grading.service";
+import {
+  addGrade,
+  getExamConfig,
+  getGradeScale,
+  getReportCard,
+  updateExamConfig,
+  updateGradeScale
+} from "./grading.service";
 
 function parseOrThrow<S extends z.ZodTypeAny>(schema: S, data: unknown): z.infer<S> {
   const result = schema.safeParse(data);
@@ -28,6 +36,15 @@ export async function updateExamConfigHandler(req: Request, res: Response): Prom
   const courseId = parseOrThrow(courseIdParamSchema, req.params.courseId);
   const { weights } = parseOrThrow(updateExamConfigSchema, req.body);
   res.status(200).json(await updateExamConfig(courseId, weights, getAuthUser(req)));
+}
+
+export async function getGradeScaleHandler(_req: Request, res: Response): Promise<void> {
+  res.status(200).json(await getGradeScale());
+}
+
+export async function updateGradeScaleHandler(req: Request, res: Response): Promise<void> {
+  const input = parseOrThrow(updateGradeScaleSchema, req.body);
+  res.status(200).json(await updateGradeScale(input));
 }
 
 export async function addGradeHandler(req: Request, res: Response): Promise<void> {

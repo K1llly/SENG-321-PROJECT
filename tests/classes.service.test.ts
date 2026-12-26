@@ -308,6 +308,41 @@ describe("getClassDetail", () => {
     expect(result.enrollments).toHaveLength(1);
     expect(result.enrollments[0]).toMatchObject({ studentId: student.id });
   });
+
+  it("shows a teacher only the courses assigned to them", async () => {
+    prismaMock.classroom.findUnique
+      .mockResolvedValueOnce({ id: classId })
+      .mockResolvedValueOnce({
+        id: classId,
+        name: "Math",
+        capacity: 10,
+        presetId: null,
+        createdAt: new Date(),
+        _count: { enrollments: 0 },
+        courses: [
+          {
+            id: "co1",
+            classroomId: classId,
+            name: "Algebra",
+            code: null,
+            teachers: [{ teacherId: teacher.id }]
+          },
+          {
+            id: "co2",
+            classroomId: classId,
+            name: "Geometry",
+            code: null,
+            teachers: [{ teacherId: "other-teacher" }]
+          }
+        ],
+        enrollments: []
+      });
+    prismaMock.courseTeacher.findFirst.mockResolvedValue({ courseId: "co1" });
+
+    const result = await getClassDetail(teacher, classId);
+
+    expect(result.courses.map((course) => course.id)).toEqual(["co1"]);
+  });
 });
 
 describe("listCourses", () => {
@@ -321,5 +356,39 @@ describe("listCourses", () => {
       status: 403,
       code: "FORBIDDEN"
     });
+  });
+
+  it("only fetches courses assigned to a teacher", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.courseTeacher.findFirst.mockResolvedValue({ courseId: "co1" });
+    prismaMock.course.findMany.mockResolvedValue([
+      {
+        id: "co1",
+        classroomId: classId,
+        name: "Algebra",
+        code: null,
+        teachers: [{ teacherId: teacher.id }]
+      }
+    ]);
+
+    const result = await listCourses(teacher, classId);
+
+    expect(prismaMock.course.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { classroomId: classId, teachers: { some: { teacherId: teacher.id } } }
+      })
+    );
+    expect(result.map((course) => course.id)).toEqual(["co1"]);
+  });
+
+  it("lists every course of the class for a manager", async () => {
+    prismaMock.classroom.findUnique.mockResolvedValue({ id: classId });
+    prismaMock.course.findMany.mockResolvedValue([]);
+
+    await listCourses(manager, classId);
+
+    expect(prismaMock.course.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { classroomId: classId } })
+    );
   });
 });

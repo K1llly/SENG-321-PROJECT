@@ -3,8 +3,13 @@ import express, { type Express } from "express";
 import { env } from "./config/env";
 import { authRouter, usersRouter } from "./modules/auth/auth.routes";
 import classesRouter from "./modules/classes/classes.routes";
-import { coursesRouter, studentsRouter } from "./modules/grading/grading.routes";
+import {
+  coursesRouter,
+  gradingRouter,
+  studentsRouter
+} from "./modules/grading/grading.routes";
 import attendanceRouter from "./modules/attendance/attendance.routes";
+import councilRouter from "./modules/council/council.routes";
 import schedulingRouter from "./modules/scheduling/scheduling.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import setupRouter from "./modules/setup/setup.routes";
@@ -46,9 +51,11 @@ export function createApp(): Express {
   app.use("/auth", authRouter);
   app.use("/users", usersRouter);
   app.use("/classes", classesRouter);
+  app.use("/grading", gradingRouter);
   app.use("/courses", coursesRouter);
   app.use("/students", studentsRouter);
   app.use(attendanceRouter);
+  app.use(councilRouter);
   app.use(schedulingRouter);
   app.use("/mock-exams", mockExamsRouter);
   app.use("/students", studentMockExamRouter);

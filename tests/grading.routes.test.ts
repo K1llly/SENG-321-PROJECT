@@ -14,7 +14,7 @@ const prismaMock = vi.hoisted(() => ({
     deleteMany: vi.fn()
   },
   grade: { findMany: vi.fn(), count: vi.fn(), upsert: vi.fn() },
-  institutionPreset: { findFirst: vi.fn(), findUnique: vi.fn() },
+  institutionPreset: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   $transaction: vi.fn()
 }));
 
@@ -145,5 +145,82 @@ describe("grading routes", () => {
       .send({ weights: [{ examType: "FINAL", weightPercentage: 50 }] });
 
     expect(response.status).toBe(422);
+  });
+
+  it("returns the grade scale to an authenticated user", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({
+      passingScore: 60,
+      institutionType: "HIGH_SCHOOL",
+      letterGrades: [
+        { letter: "B", minScore: 70, coefficient: 3 },
+        { letter: "A", minScore: 90, coefficient: 4 }
+      ]
+    });
+
+    const response = await request(createApp())
+      .get("/grading/grade-scale")
+      .set("Authorization", `Bearer ${tokenFor(studentId, "STUDENT")}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      passingScore: 60,
+      letterGrades: [
+        { letter: "A", minScore: 90, coefficient: 4 },
+        { letter: "B", minScore: 70, coefficient: 3 }
+      ]
+    });
+  });
+
+  it("allows a teacher to save a custom grade scale", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({ id: "preset-1" });
+    prismaMock.institutionPreset.update.mockResolvedValue({
+      passingScore: 55,
+      institutionType: "HIGH_SCHOOL",
+      letterGrades: [
+        { letter: "A", minScore: 85, coefficient: 0 },
+        { letter: "B", minScore: 70, coefficient: 0 }
+      ]
+    });
+
+    const response = await request(createApp())
+      .put("/grading/grade-scale")
+      .set("Authorization", `Bearer ${tokenFor("t1", "TEACHER")}`)
+      .send({
+        passingScore: 55,
+        letterGrades: [
+          { letter: "b", minScore: 70 },
+          { letter: "a", minScore: 85 }
+        ]
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.letterGrades.map((grade: { letter: string }) => grade.letter)).toEqual([
+      "A",
+      "B"
+    ]);
+  });
+
+  it("returns 403 when a student changes the grade scale", async () => {
+    const response = await request(createApp())
+      .put("/grading/grade-scale")
+      .set("Authorization", `Bearer ${tokenFor(studentId, "STUDENT")}`)
+      .send({ passingScore: 50, letterGrades: [] });
+
+    expect(response.status).toBe(403);
+  });
+
+  it("rejects duplicate letter grades with 400", async () => {
+    const response = await request(createApp())
+      .put("/grading/grade-scale")
+      .set("Authorization", `Bearer ${tokenFor("m1", "MANAGER")}`)
+      .send({
+        passingScore: 50,
+        letterGrades: [
+          { letter: "A", minScore: 90 },
+          { letter: "a", minScore: 80 }
+        ]
+      });
+
+    expect(response.status).toBe(400);
   });
 });

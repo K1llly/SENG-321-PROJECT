@@ -4,7 +4,6 @@ import { Alert, Card, Empty, Field, Loading, Table, shortId } from '../component
 import { api } from '../lib/api'
 import type { AttendanceStatus, Enrollment, ExamConfig, ExamType } from '../types'
 
-const EXAM_TYPES: ExamType[] = ['MIDTERM', 'FINAL', 'PERFORMANCE', 'WRITTEN_1', 'WRITTEN_2', 'LAB']
 const ATTENDANCE_STATUSES: AttendanceStatus[] = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED']
 
 function todayIso(): string {
@@ -48,6 +47,8 @@ export default function TeacherCoursePage() {
           setWeights(
             config.map((item) => ({ examType: item.examType, weightPercentage: item.weightPercentage }))
           )
+          const firstType = config.find((item) => item.examType !== 'MAKEUP')?.examType
+          if (firstType) setGradeType(firstType)
         }
         setError(null)
       })
@@ -155,18 +156,15 @@ export default function TeacherCoursePage() {
               key={`${weight.examType}-${index}`}
               className="grid grid-cols-[minmax(0,1fr)_4.5rem_2.5rem] items-end gap-2 sm:flex sm:flex-wrap sm:gap-3"
             >
-              <Field label="Exam type">
-                <select
+              <Field label="Exam name">
+                <input
                   className="input sm:min-w-[160px]"
                   value={weight.examType}
-                  onChange={(event) => updateWeight(index, { examType: event.target.value as ExamType })}
-                >
-                  {EXAM_TYPES.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(event) => updateWeight(index, { examType: event.target.value })}
+                  placeholder="e.g. MIDTERM, QUIZ 1"
+                  maxLength={60}
+                  required
+                />
               </Field>
               <Field label="Weight %">
                 <input
@@ -196,9 +194,9 @@ export default function TeacherCoursePage() {
             <button
               type="button"
               className="btn-ghost"
-              onClick={() => setWeights((previous) => [...previous, { examType: 'PERFORMANCE', weightPercentage: 0 }])}
+              onClick={() => setWeights((previous) => [...previous, { examType: '', weightPercentage: 0 }])}
             >
-              Add exam type
+              Add exam
             </button>
             <span className={totalWeight === 100 ? 'text-sm text-muted' : 'text-sm font-semibold text-danger'}>
               Total: {totalWeight}% (must be 100)
@@ -222,19 +220,22 @@ export default function TeacherCoursePage() {
               ))}
             </select>
           </Field>
-          <Field label="Exam type">
-            <select
+          <Field label="Exam name">
+            <input
               className="input sm:min-w-[150px]"
+              list="teacher-configured-exam-names"
               value={gradeMakeUp ? 'FINAL' : gradeType}
-              onChange={(event) => setGradeType(event.target.value as ExamType)}
+              onChange={(event) => setGradeType(event.target.value)}
               disabled={gradeMakeUp}
-            >
-              {(gradeTypes.length > 0 ? gradeTypes : (['MIDTERM', 'FINAL'] as ExamType[])).map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
+              placeholder="e.g. MIDTERM, QUIZ 1"
+              maxLength={60}
+              required
+            />
+            <datalist id="teacher-configured-exam-names">
+              {(gradeTypes.length > 0 ? gradeTypes : ['MIDTERM', 'FINAL']).map((type) => (
+                <option key={type} value={type} />
               ))}
-            </select>
+            </datalist>
           </Field>
           <Field label="Score">
             <input

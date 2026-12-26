@@ -1,7 +1,11 @@
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error";
 import type { AuthUser } from "../../types/auth";
-import type { RecordAttendanceInput, StudentAttendanceQuery } from "./attendance.schema";
+import type {
+  AttendanceOverviewQuery,
+  RecordAttendanceInput,
+  StudentAttendanceQuery
+} from "./attendance.schema";
 
 type AttendanceStatusValue = "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
 
@@ -116,6 +120,77 @@ async function assertCanViewStudent(studentId: string, requester: AuthUser): Pro
       throw new HttpError(403, "You do not teach this student", "NOT_ASSIGNED");
     }
   }
+}
+
+export async function getAttendanceOverview(query: AttendanceOverviewQuery) {
+  const preset = await prisma.institutionPreset.findFirst({
+    orderBy: { updatedAt: "desc" },
+    select: { absenceThreshold: true }
+  });
+  const unexcusedLimit = preset?.absenceThreshold ?? 10;
+  const totalLimit = unexcusedLimit * 3;
+  const students = await prisma.user.findMany({
+    where: {
+      role: "STUDENT",
+      isActive: true,
+      ...(query.classId ? { enrollments: { some: { classroomId: query.classId } } } : {})
+    },
+    select: {
+      id: true,
+      fullName: true,
+      username: true,
+      enrollments: {
+        where: query.classId ? { classroomId: query.classId } : {},
+        select: {
+          classroom: { select: { name: true } },
+          attendance: { select: { status: true } }
+        }
+      }
+    },
+    orderBy: { fullName: "asc" }
+  });
+
+  const rows = students.map((student) => {
+    const statuses = student.enrollments.flatMap((enrollment) =>
+      enrollment.attendance.map((attendance) => attendance.status)
+    );
+    const count = (status: AttendanceStatusValue) =>
+      statuses.filter((value) => value === status).length;
+    const unexcused = count("ABSENT");
+    const excused = count("EXCUSED");
+    const late = count("LATE");
+    const total = unexcused + excused;
+    let status: "OK" | "WARNING" | "FAILED" = "OK";
+    if (unexcused > unexcusedLimit || total > totalLimit) {
+      status = "FAILED";
+    } else if (unexcused >= unexcusedLimit || total >= totalLimit) {
+      status = "WARNING";
+    }
+    const classNames = [
+      ...new Set(student.enrollments.map((enrollment) => enrollment.classroom.name))
+    ].join(", ");
+    return {
+      studentId: student.id,
+      fullName: student.fullName,
+      username: student.username,
+      className: classNames || null,
+      unexcused,
+      excused,
+      late,
+      total,
+      status
+    };
+  });
+
+  return {
+    limits: { unexcusedLimit, totalLimit },
+    summary: {
+      failed: rows.filter((row) => row.status === "FAILED").length,
+      warning: rows.filter((row) => row.status === "WARNING").length,
+      ok: rows.filter((row) => row.status === "OK").length
+    },
+    rows
+  };
 }
 
 export async function getStudentAttendance(

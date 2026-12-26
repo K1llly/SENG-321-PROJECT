@@ -8,6 +8,7 @@ interface StoredPreset {
   institutionType: keyof typeof PRESET_TEMPLATES;
   academicTerm: string;
   passingScore: number;
+  letterGrades: unknown;
   absenceThreshold: number | null;
   organizationName: string | null;
   subtype: string | null;
@@ -43,7 +44,9 @@ function withTemplate(preset: StoredPreset) {
     reportName: template.reportName,
     termStructure: template.termStructure,
     gradeLevels: template.gradeLevels,
-    letterGrades: template.letterGrades,
+    letterGrades: Array.isArray(preset.letterGrades)
+      ? preset.letterGrades
+      : template.letterGrades,
     suggestedExamWeights: template.suggestedExamWeights
   };
 }

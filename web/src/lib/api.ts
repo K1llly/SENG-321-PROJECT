@@ -1,6 +1,8 @@
 import type {
+  AttendanceOverview,
   AttendanceStatus,
   AuthToken,
+  CouncilCase,
   AutoFillCourseConfig,
   AutoFillResult,
   ClassDetail,
@@ -9,6 +11,7 @@ import type {
   DayOfWeek,
   Enrollment,
   ExamConfig,
+  GradeScale,
   InstitutionPreset,
   MockExamPolicy,
   MockExamSessionDetail,
@@ -126,9 +129,22 @@ export const api = {
   me: () => get<User>('/auth/me'),
 
   users: {
-    list: (role?: string) => get<User[]>(`/users${role ? `?role=${encodeURIComponent(role)}` : ''}`),
+    list: (role?: string, search?: string) => {
+      const params = new URLSearchParams()
+      if (role) params.set('role', role)
+      if (search) params.set('q', search)
+      const query = params.toString()
+      return get<User[]>(`/users${query ? `?${query}` : ''}`)
+    },
     create: (payload: { username: string; password: string; fullName: string; role: string }) =>
-      post<User>('/users', payload)
+      post<User>('/users', payload),
+    resetPassword: (userId: string, newPassword: string) =>
+      patch<{ id: string; username: string; updated: boolean }>(`/users/${userId}/password`, {
+        newPassword
+      }),
+    setStatus: (userId: string, isActive: boolean) =>
+      patch<User>(`/users/${userId}/status`, { isActive }),
+    delete: (userId: string) => del<{ id: string; deleted: boolean }>(`/users/${userId}`)
   },
 
   setup: {
@@ -173,6 +189,11 @@ export const api = {
     ) => post<unknown>(`/students/${studentId}/grades`, payload)
   },
 
+  grading: {
+    gradeScale: () => get<GradeScale>('/grading/grade-scale'),
+    saveGradeScale: (payload: GradeScale) => put<GradeScale>('/grading/grade-scale', payload)
+  },
+
   reportCard: (studentId: string, final: boolean) =>
     get<ReportCard>(`/students/${studentId}/report-card?final=${final}`),
 
@@ -181,7 +202,19 @@ export const api = {
       classId: string,
       payload: { date: string; records: Array<{ studentId: string; status: AttendanceStatus }> }
     ) => post<unknown>(`/classes/${classId}/attendance`, payload),
-    student: (studentId: string) => get<StudentAttendance>(`/students/${studentId}/attendance`)
+    student: (studentId: string) => get<StudentAttendance>(`/students/${studentId}/attendance`),
+    overview: (classId?: string) =>
+      get<AttendanceOverview>(
+        `/attendance/overview${classId ? `?classId=${encodeURIComponent(classId)}` : ''}`
+      )
+  },
+
+  council: {
+    list: () => get<CouncilCase[]>('/council-cases'),
+    create: (payload: { studentId: string; reason: string }) =>
+      post<CouncilCase>('/council-cases', payload),
+    resolve: (caseId: string, decision: string) =>
+      patch<CouncilCase>(`/council-cases/${caseId}`, { decision })
   },
 
   availability: {

@@ -93,14 +93,14 @@ const forbidden: Rule[] = [
   },
   {
     name: "change exam weights",
-    actors: ["manager", "otherTeacher", "student"],
+    actors: ["otherTeacher", "student"],
     method: "PUT",
     path: (room) => `/courses/${room.courseId}/exam-config`,
     data: () => examConfig
   },
   {
     name: "enter a grade",
-    actors: ["manager", "otherTeacher", "student"],
+    actors: ["otherTeacher", "student"],
     method: "POST",
     path: (room) => `/students/${room.student.id}/grades`,
     data: grade
@@ -223,5 +223,27 @@ test.describe("Role permissions (403)", () => {
     await page.goto("/dashboard/users");
     await expectMessage(page, "Access denied");
     await expect(page.getByText(MANAGER.username)).toHaveCount(0);
+  });
+
+  test("web: Grade Weights is only available to students", async ({ page }) => {
+    const login = async (username: string) => {
+      await signIn(page, username);
+      await page.waitForLoadState("networkidle");
+    };
+
+    await login(MANAGER.username);
+    await expect(pageTitle(page, "Dashboard")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Grade Weights" })).toHaveCount(0);
+    await page.goto("/dashboard/weights");
+    await expectMessage(page, "Access denied");
+    expect(await page.locator("tbody tr").count()).toBe(0);
+
+    await page.evaluate(() => localStorage.clear());
+    await login(room.teacher.username);
+    await expect(pageTitle(page, "My Classes")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Grade Weights" })).toHaveCount(0);
+    await page.goto("/dashboard/weights");
+    await expectMessage(page, "Access denied");
+    expect(await page.locator("tbody tr").count()).toBe(0);
   });
 });
