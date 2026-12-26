@@ -6,12 +6,12 @@ Issue: [#72](https://github.com/K1llly/SENG-321-PROJECT/issues/72) (S4-08, SCRUM
 
 ## 1. Result
 
-**83 of 83 tests passed** in 18.7 seconds, with no retries.
+**83 of 83 tests passed** in 21.6 seconds, with no retries.
 
 | Item | Value |
 |---|---|
-| Tested commit | `a22c98f` (branch `feature/S4-08-scheduling-e2e`, includes `main` at `47fb612` and [#82](https://github.com/K1llly/SENG-321-PROJECT/pull/82) at `bae81ee`) |
-| Date | 25 December 2026 |
+| Tested commit | `86b73ea` (branch `feature/S4-08-scheduling-e2e`, includes `main` at `0a26bb3`) |
+| Date | 26 December 2026 |
 | Where | Clean clone on a local macOS machine |
 | Browser | Google Chrome 159, headless |
 | Test tool | Playwright 1.66.1, Node.js 26.14 |
@@ -56,7 +56,7 @@ The `403` requests are sent directly to the API, because the web app hides these
 
 ## 3. How reliable the tests are
 
-- **Stability:** the suite ran three times in separate clean clones, 249 of 249 passed.
+- **Stability:** on 25 December the suite ran three times in separate clean clones, 249 of 249 passed. The result above is a new run after #82 was merged.
 - **They catch real bugs:** 16 bugs were added to a separate copy of the code, one at a time, and each one made a test fail. The first three were checked on 23 December, the mock exam bugs on 24 December and the scheduling bugs on 25 December.
 
 | Added bug | Failing test |
@@ -92,7 +92,7 @@ Requirements: Node.js 20 or newer, and Docker.
 
 ```bash
 cp .env.example .env            # only if .env does not exist yet
-docker compose up -d
+docker compose up -d db
 npm ci
 npm --prefix web ci
 npx playwright install chromium
