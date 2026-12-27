@@ -5,8 +5,10 @@ import {
   createAccount,
   createClassroom,
   createMockExam,
+  lesson,
   mockExamAnswers,
   mockExamTemplate,
+  onlyFreeAt,
   type Classroom,
   type Method,
   type MockExam
@@ -15,7 +17,7 @@ import { expectMessage, pageTitle, signIn } from "./support/ui";
 
 type Actor = "manager" | "teacher" | "otherTeacher" | "student" | "otherStudent";
 
-type Room = Classroom & { exam: MockExam };
+type Room = Classroom & { exam: MockExam; slotId: string };
 
 interface Rule {
   name: string;
@@ -173,6 +175,59 @@ const forbidden: Rule[] = [
     actors: ["otherTeacher", "otherStudent"],
     method: "GET",
     path: (room) => `/students/${room.student.id}/mock-exam-results`
+  },
+  {
+    name: "auto-fill the timetable",
+    actors: ["teacher", "student"],
+    method: "POST",
+    path: () => "/schedule/auto-fill",
+    data: (room) => ({ courses: [{ courseId: room.courseId, weeklyHours: 2 }] })
+  },
+  {
+    name: "place a lesson",
+    actors: ["teacher", "student"],
+    method: "POST",
+    path: () => "/schedule/slots",
+    data: (room) => ({ courseId: room.courseId, ...lesson("FRIDAY", 8) })
+  },
+  {
+    name: "pin a lesson",
+    actors: ["teacher", "student"],
+    method: "PATCH",
+    path: (room) => `/schedule/slots/${room.slotId}/pin`,
+    data: () => ({ isPinned: true })
+  },
+  {
+    name: "delete a lesson",
+    actors: ["teacher", "student"],
+    method: "DELETE",
+    path: (room) => `/schedule/slots/${room.slotId}`
+  },
+  {
+    name: "publish the timetable",
+    actors: ["teacher", "student"],
+    method: "POST",
+    path: () => "/schedule/publish"
+  },
+  {
+    name: "read another teacher's availability",
+    actors: ["otherTeacher", "student"],
+    method: "GET",
+    path: (room) => `/teachers/${room.teacher.id}/availability`
+  },
+  {
+    name: "change another teacher's availability",
+    actors: ["otherTeacher", "student"],
+    method: "PUT",
+    path: (room) => `/teachers/${room.teacher.id}/availability`,
+    data: () => onlyFreeAt([])
+  },
+  {
+    name: "save availability as a teacher",
+    actors: ["manager", "student"],
+    method: "PUT",
+    path: () => "/teachers/me/availability",
+    data: () => onlyFreeAt([])
   }
 ];
 
@@ -184,7 +239,15 @@ test.describe("Role permissions (403)", () => {
     const request = await playwright.request.newContext();
     const manager = await ApiUser.login(request, MANAGER.username);
     const classroom = await createClassroom(manager);
-    room = { ...classroom, exam: await createMockExam(manager, classroom.classId) };
+    const slot = await manager.must("POST", "/schedule/slots", {
+      courseId: classroom.courseId,
+      ...lesson("MONDAY", 1)
+    });
+    room = {
+      ...classroom,
+      exam: await createMockExam(manager, classroom.classId),
+      slotId: slot.id
+    };
     const login = (username: string) => ApiUser.login(request, username);
     users = {
       manager,
@@ -213,6 +276,7 @@ test.describe("Role permissions (403)", () => {
     await teacher.must("GET", `/students/${room.student.id}/report-card`);
     await teacher.must("PUT", `/mock-exams/sessions/${room.exam.sessionId}/results`, mockExamResults(room));
     await teacher.must("GET", `/students/${room.student.id}/mock-exam-results`);
+    await teacher.must("PUT", "/teachers/me/availability", onlyFreeAt([lesson("MONDAY", 1)]));
   });
 
   test("web: a student does not see manager pages and gets no data by opening the address", async ({ page }) => {
