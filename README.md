@@ -1,9 +1,31 @@
 # Education Management System — SENG 321 (Team 23)
 ## Modular Student Information System (OBS) · API-First · Modular Monolith
 
-![Status](https://img.shields.io/badge/sprint-3-blue) ![License](https://img.shields.io/badge/license-MIT-green)
+![Status](https://img.shields.io/badge/sprint-4-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
-**Repository:** https://github.com/K1llly/SENG-321-PROJECT · **Releases:** [sprint-1](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-1) · [sprint-2](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-2)
+**Repository:** https://github.com/K1llly/SENG-321-PROJECT · **Releases:** [sprint-1](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-1) · [sprint-2](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-2) · [sprint-3](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-3) · [v0.1.0-mvp](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/v0.1.0-mvp)
+
+---
+
+## Sprint 4 — Final Product
+
+Sprint 4 completes the product: hybrid scheduling, mock exams, the remaining role-aware screens, one-command Docker, automated integration and E2E tests, and SonarQube static analysis.
+
+### Live system
+| Part | URL |
+| :--- | :--- |
+| Web app (React) | **https://team23ems.vercel.app** |
+| API (Express) | **https://ems-api-beryl.vercel.app** (`/health`, `/api-docs`) |
+
+Demo accounts (password `Password123!`): `manager_gokay`, `teacher_ahmet`, `student_ali`.
+
+### New in Sprint 4
+- **US-05 Hybrid scheduling:** teacher weekly availability, manual pinning (`isPinned`), conflict-free **Auto-Fill**, unplaced reporting (`INSUFFICIENT_TEACHER_AVAILABILITY`), publish → read-only timetable for teachers and students; planner and availability screens.
+- **US-07 Mock exams:** reusable templates (sections, question counts, `wrongPenaltyRatio`), sessions, result entry, automatic blank/net calculation, impact lock in K-12 (`affectsFinalGrade` false), separated student report; manager/teacher/student screens.
+- **One-command Docker:** `docker compose up --build` starts PostgreSQL + API + React/Nginx web with migrations and seed (`docs/Sprint-4/Docker_Run_Guide.md`).
+- **Tests:** 285 unit/route tests with **87.47 % line coverage**; **317 tests** in the integration job, **32 of them against a real PostgreSQL 16**; **87 Playwright E2E tests**.
+- **SonarQube:** CI job with a temporary SonarQube server — **Quality Gate passed**, Security/Reliability/Maintainability **A**.
+- **Sprint 4 evidence:** [`docs/Sprint-4/`](docs/Sprint-4) — [Acceptance evidence](docs/Sprint-4/Acceptance_Evidence.md) · [Scheduling](docs/Sprint-4/Scheduling.md) · [Mock exam UI](docs/Sprint-4/Mock_Exams_UI.md) · [Docker guide](docs/Sprint-4/Docker_Run_Guide.md) · [Integration report](docs/Sprint-4/Integration_Test_Report.md) · [E2E report](docs/Sprint-4/E2E_Test_Report.md) · [SonarQube report](docs/Sprint-4/SonarQube_Report.md) · [Technical debt](docs/Sprint-4/Technical_Debt_Report.md)
 
 ---
 
@@ -227,6 +249,7 @@ Sprint 2 adds **US-05** (hybrid auto-scheduling, [#21](https://github.com/K1llly
 ├── docs/
 │   ├── Sprint-2/         # SRS, NFR, quality measures, UI/UX, architecture
 │   ├── Sprint-3/         # Sprint 3 implementation notes
+│   ├── Sprint-4/         # Final product: acceptance, tests, SonarQube, Docker
 │   └── Sprint_1_Project_Foundation_Team23.pdf
 ├── prisma/               # Prisma schema and migrations
 ├── src/                  # Express API (config, lib, middleware, modules, types)
@@ -243,6 +266,7 @@ Sprint 2 adds **US-05** (hybrid auto-scheduling, [#21](https://github.com/K1llly
 * **Sprint 1 – Project Foundation:** [docs/Sprint_1_Project_Foundation_Team23.pdf](docs/Sprint_1_Project_Foundation_Team23.pdf)
 * **Sprint 2 – Requirements, UI/UX & Architecture:** see the [deliverables table](#sprint-2-deliverables-requirements-uiux--architecture) above (SRS, NFR, quality measures, Figma prototypes, C4/UML architecture).
 * **Sprint 3 – Working MVP:** implementation notes, run instructions and API contract — [`docs/Sprint-3/Implementation_Notes.md`](docs/Sprint-3/Implementation_Notes.md) · [`api/seng321-project.yaml`](api/seng321-project.yaml).
+* **Sprint 4 – Final Product:** [acceptance evidence](docs/Sprint-4/Acceptance_Evidence.md), [scheduling](docs/Sprint-4/Scheduling.md), [mock exams](docs/Sprint-4/Mock_Exams_UI.md), [Docker guide](docs/Sprint-4/Docker_Run_Guide.md), [integration](docs/Sprint-4/Integration_Test_Report.md) / [E2E](docs/Sprint-4/E2E_Test_Report.md) reports, [SonarQube](docs/Sprint-4/SonarQube_Report.md) and [technical debt](docs/Sprint-4/Technical_Debt_Report.md).
 
 ### License
 
