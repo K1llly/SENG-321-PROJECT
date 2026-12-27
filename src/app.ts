@@ -14,6 +14,7 @@ import schedulingRouter from "./modules/scheduling/scheduling.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import setupRouter from "./modules/setup/setup.routes";
 import mockExamsRouter, { studentMockExamRouter } from "./modules/mock-exams/mock-exams.routes";
+import openApiDocument from "./docs/openapi-spec.json";
 
 const SWAGGER_UI_HTML = `<!DOCTYPE html>
 <html lang="en">
@@ -29,7 +30,7 @@ const SWAGGER_UI_HTML = `<!DOCTYPE html>
   <script>
     window.onload = function () {
       window.ui = SwaggerUIBundle({
-        url: "/api-docs/openapi.yaml",
+        url: "/api-docs/openapi.json",
         dom_id: "#swagger-ui",
         presets: [SwaggerUIBundle.presets.apis],
         persistAuthorization: true
@@ -53,6 +54,11 @@ export function createApp(): Express {
   // The assets come from the public swagger-ui-dist CDN instead of the local
   // node_modules copy: serverless bundles do not ship the static files, which
   // left the page blank in production. The YAML is served from the contract file.
+  // The JSON spec is imported from source so it is always present in the
+  // serverless bundle (the YAML file is not traced into the function).
+  app.get("/api-docs/openapi.json", (_req, res) => {
+    res.json(openApiDocument);
+  });
   app.get("/api-docs/openapi.yaml", (_req, res) => {
     res.type("application/yaml").sendFile("api/seng321-project.yaml", { root: process.cwd() }, (error) => {
       if (error && !res.headersSent) {
