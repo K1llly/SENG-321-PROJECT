@@ -14,8 +14,30 @@ import schedulingRouter from "./modules/scheduling/scheduling.routes";
 import { errorHandler, notFoundHandler } from "./middleware/error";
 import setupRouter from "./modules/setup/setup.routes";
 import mockExamsRouter, { studentMockExamRouter } from "./modules/mock-exams/mock-exams.routes";
-import swaggerUi from "swagger-ui-express";
-import { getOpenApiDocument } from "./docs/openapi";
+
+const SWAGGER_UI_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Education Management System API</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui.css" />
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js" crossorigin></script>
+  <script>
+    window.onload = function () {
+      window.ui = SwaggerUIBundle({
+        url: "/api-docs/openapi.yaml",
+        dom_id: "#swagger-ui",
+        presets: [SwaggerUIBundle.presets.apis],
+        persistAuthorization: true
+      });
+    };
+  </script>
+</body>
+</html>`;
 
 export function createApp(): Express {
   const app = express();
@@ -27,24 +49,20 @@ export function createApp(): Express {
     res.status(200).json({ status: "ok" });
   });
 
-  // Interactive API documentation (Swagger UI) for the OpenAPI 3.1 contract.
-  // The contract file may be absent from the serverless bundle, so the docs are
-  // optional and must never break the API itself.
-  try {
-    app.get("/api-docs/openapi.yaml", (_req, res) => {
-      res.type("application/yaml").sendFile("api/seng321-project.yaml", { root: process.cwd() });
+  // Interactive API documentation for the OpenAPI 3.1 contract.
+  // The assets come from the public swagger-ui-dist CDN instead of the local
+  // node_modules copy: serverless bundles do not ship the static files, which
+  // left the page blank in production. The YAML is served from the contract file.
+  app.get("/api-docs/openapi.yaml", (_req, res) => {
+    res.type("application/yaml").sendFile("api/seng321-project.yaml", { root: process.cwd() }, (error) => {
+      if (error && !res.headersSent) {
+        res.status(404).end();
+      }
     });
-    app.use(
-      "/api-docs",
-      swaggerUi.serve,
-      swaggerUi.setup(getOpenApiDocument(), {
-        customSiteTitle: "Education Management System API",
-        swaggerOptions: { persistAuthorization: true }
-      })
-    );
-  } catch (error) {
-    console.warn("Swagger UI disabled:", error);
-  }
+  });
+  app.get("/api-docs", (_req, res) => {
+    res.type("html").send(SWAGGER_UI_HTML);
+  });
 
   app.use("/setup", setupRouter);
 
