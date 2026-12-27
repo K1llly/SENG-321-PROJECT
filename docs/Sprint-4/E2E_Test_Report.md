@@ -2,16 +2,16 @@
 
 Issue: [#72](https://github.com/K1llly/SENG-321-PROJECT/issues/72) (S4-08, SCRUM-45).
 
-> **Status: complete for every flow that has an API or a screen.** Scheduling (US-05) is tested through the web app. Mock exams (US-07) are tested through the API, because they have no screens yet (section 4).
+> **Status: complete.** Scheduling (US-05) and mock exams (US-07) are tested through the web app. The mock exam rules are also tested directly through the API.
 
 ## 1. Result
 
-**83 of 83 tests passed** in 21.6 seconds, with no retries.
+**87 of 87 tests passed** in 28.5 seconds, with no retries.
 
 | Item | Value |
 |---|---|
-| Tested commit | `86b73ea` (branch `feature/S4-08-scheduling-e2e`, includes `main` at `0a26bb3`) |
-| Date | 26 December 2026 |
+| Tested commit | `5a4459f` (`main` after #86 was merged) |
+| Date | 27 December 2026 |
 | Where | Clean clone on a local macOS machine |
 | Browser | Google Chrome 159, headless |
 | Test tool | Playwright 1.66.1, Node.js 26.14 |
@@ -31,6 +31,7 @@ The CI job uses Node.js 20, Playwright's own Chromium and a PostgreSQL 16 servic
 | Teacher | US-04, US-03 | Weights must add up to 100%; grade and make-up entry; attendance and correcting the same day | 3 |
 | Student | US-04, US-03 | Report card goes from `FAILED` (34.00) to `PASSED` (64.00) after a make-up; attendance counts and the absence warning | 2 |
 | Scheduling | US-05 | See below | 6 |
+| Mock exams (web app) | US-07 | See below | 4 |
 | Mock exams (API) | US-07 | See below | 6 |
 | Permissions | All | 57 requests that must return `403`, 14 of them for mock exams and 16 for scheduling; the assigned teacher can do the same actions; a student gets no data on a manager page | 59 |
 
@@ -43,7 +44,14 @@ The CI job uses Node.js 20, Playwright's own Chromium and a PostgreSQL 16 servic
 - The teacher and the student see nothing while the timetable is a draft. After publishing they see only their own lessons, and a later change makes it a draft again.
 - A timetable in which a teacher is booked twice cannot be published (checked through the API).
 
-**Mock exams.** The tests sign in as each role and send the same requests a screen would send:
+**Mock exams, web app.** These tests were added in #86 and use the manager, teacher and student screens:
+
+- The manager creates a template and a session, the teacher enters results, and the student sees their own section nets and total net. At a school, the final grade checkbox is disabled.
+- After a template is edited, the form closes and the new name is kept.
+- Creating a template does not clear a half-filled session form.
+- A teacher can save results for only some sections; the others stay empty and the student is marked "Partial".
+
+**Mock exams, API.** These tests sign in as each role and check the rules behind the screens:
 
 - The manager creates a template and an exam session, the teacher enters results, and each student sees only their own row. Blank answers, section nets and the total net are checked.
 - Results over the question count are rejected, and the teacher can correct saved results.
@@ -56,8 +64,9 @@ The `403` requests are sent directly to the API, because the web app hides these
 
 ## 3. How reliable the tests are
 
-- **Stability:** on 25 December the suite ran three times in separate clean clones, 249 of 249 passed. The result above is a new run after #82 was merged.
-- **They catch real bugs:** 16 bugs were added to a separate copy of the code, one at a time, and each one made a test fail. The first three were checked on 23 December, the mock exam bugs on 24 December and the scheduling bugs on 25 December.
+- **Stability:** on 25 December the suite ran three times in separate clean clones, 249 of 249 passed. The result above is a new run on `main` after #82 and #86 were merged.
+- **They catch real bugs:** three of the four mock exam screen tests fail on the first version of #86 (`a9c3b95`), where the bugs from the review were still in the code: the edit form stayed open, the session form was cleared, and an exam without a penalty showed "0 wrong = 1 correct".
+- **They catch bugs added on purpose:** 16 bugs were added to a separate copy of the code, one at a time, and each one made a test fail. The first three were checked on 23 December, the mock exam bugs on 24 December and the scheduling bugs on 25 December.
 
 | Added bug | Failing test |
 |---|---|
@@ -78,13 +87,12 @@ The `403` requests are sent directly to the API, because the web app hides these
 | A new lesson leaves the timetable published | Scheduling: visible only after publishing |
 | A teacher can read another teacher's availability | Permissions: another teacher's availability |
 
-## 4. Open items
+## 4. Not covered
 
-| Item | Waiting for |
-|---|---|
-| Mock exam tests through the web app (US-07) | The mock exam screens; the API flow is covered until then |
+- Other browsers, phone screen sizes, and the live site.
+- Turning on "Count this exam towards the final grade" on the screen of a private course. The rule is tested through the API.
 
-Not covered: other browsers, phone screen sizes, and the live site. The suite deletes its data, so it must never run against the live database.
+The suite deletes its data, so it must never run against the live database.
 
 ## 5. How to run it
 
