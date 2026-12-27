@@ -397,7 +397,7 @@ export interface AttendanceOverviewRow {
 }
 
 export interface AttendanceOverview {
-  limits: { unexcusedLimit: number; totalLimit: number }
+  limits: { unexcusedLimit: number | null; totalLimit: number | null }
   summary: { failed: number; warning: number; ok: number }
   rows: AttendanceOverviewRow[]
 }

@@ -153,7 +153,7 @@ export default function TeacherCoursePage() {
         <form className="space-y-3" onSubmit={saveWeights}>
           {weights.map((weight, index) => (
             <div
-              key={`${weight.examType}-${index}`}
+              key={index}
               className="grid grid-cols-[minmax(0,1fr)_4.5rem_2.5rem] items-end gap-2 sm:flex sm:flex-wrap sm:gap-3"
             >
               <Field label="Exam name">

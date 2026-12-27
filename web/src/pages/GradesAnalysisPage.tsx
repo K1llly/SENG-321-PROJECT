@@ -221,6 +221,7 @@ export default function GradesAnalysisPage() {
   const [courseId, setCourseId] = useState('')
   const [studentId, setStudentId] = useState('')
   const [weights, setWeights] = useState<ExamConfig[]>(DEFAULT_WEIGHTS)
+  const [weightsConfigured, setWeightsConfigured] = useState(false)
   const [examName, setExamName] = useState('MIDTERM')
   const [score, setScore] = useState('80')
   const [makeUp, setMakeUp] = useState(false)
@@ -292,11 +293,13 @@ export default function GradesAnalysisPage() {
   const loadConfig = useCallback(async (selectedCourseId: string) => {
     if (!selectedCourseId) {
       setWeights(DEFAULT_WEIGHTS)
+      setWeightsConfigured(false)
       return
     }
     try {
       const config = await api.courses.examConfig(selectedCourseId)
       setWeights(config.length > 0 ? config : DEFAULT_WEIGHTS)
+      setWeightsConfigured(config.length > 0)
       const firstType = config.find((item) => item.examType !== 'MAKEUP')?.examType
       if (firstType) setExamName(firstType)
       setError(null)
@@ -343,7 +346,7 @@ export default function GradesAnalysisPage() {
 
   async function saveWeights(event: FormEvent) {
     event.preventDefault()
-    if (!courseId) return
+    if (!courseId || isManager) return
     if (weights.some((weight) => weight.examType.trim() === '')) {
       setError('Every exam needs a name.')
       return
@@ -365,7 +368,7 @@ export default function GradesAnalysisPage() {
 
   async function saveGrade(event: FormEvent) {
     event.preventDefault()
-    if (!courseId || !studentId) return
+    if (isManager || !courseId || !studentId) return
     const selectedExam = makeUp ? 'FINAL' : examName.trim()
     if (!selectedExam) {
       setError('Exam name is required.')
@@ -397,6 +400,7 @@ export default function GradesAnalysisPage() {
 
   async function saveGradeScale(event: FormEvent) {
     event.preventDefault()
+    if (!isManager) return
     const passingScore = Number(gradeScale.passingScore)
     if (!Number.isFinite(passingScore) || passingScore < 0 || passingScore > 100) {
       setError('Passing score must be between 0 and 100.')
@@ -455,14 +459,16 @@ export default function GradesAnalysisPage() {
       <div>
         <h1 className="text-xl font-bold text-ink">Grades &amp; Report Analysis</h1>
         <p className="text-sm text-muted">
-          Select a class, course and student to set grade weights, enter grades in the 0-100 range and review the report card.
+          {isManager
+            ? 'Select a class, course and student to review the report card and exam weights.'
+            : 'Select a class, course and student to set grade weights, enter grades in the 0-100 range and review the report card.'}
         </p>
       </div>
 
       <Alert kind="error">{error}</Alert>
       <Alert kind="success">{message}</Alert>
 
-      <Card title="Student and course selection" subtitle="Scores use the 0-100 range; exam weights must add up to 100%.">
+      <Card title="Student and course selection" subtitle="Select a class, course and student.">
         {loading ? (
           <Loading />
         ) : classes.length === 0 ? (
@@ -506,6 +512,7 @@ export default function GradesAnalysisPage() {
         title="Pass/fail and letter grade scale"
         subtitle="Set the passing score and the minimum score for each letter grade. Averages at or above the passing score pass; letter intervals apply from the highest boundary down."
       >
+        {!isManager && <Alert kind="info">Read-only: only a manager can change the grade scale.</Alert>}
         <form className="space-y-4" onSubmit={saveGradeScale}>
           <div className="grid gap-3 sm:grid-cols-[220px_1fr] sm:items-end">
             <Field label="Passing score (0-100)" hint="Minimum course average required to pass.">
@@ -519,6 +526,7 @@ export default function GradesAnalysisPage() {
                 onChange={(event) =>
                   setGradeScale((previous) => ({ ...previous, passingScore: Number(event.target.value) }))
                 }
+                disabled={!isManager}
                 required
               />
             </Field>
@@ -537,6 +545,7 @@ export default function GradesAnalysisPage() {
                       onChange={(event) => updateLetterGrade(index, { letter: event.target.value })}
                       placeholder="e.g. AA"
                       maxLength={10}
+                      disabled={!isManager}
                       required
                     />
                   </Field>
@@ -549,54 +558,79 @@ export default function GradesAnalysisPage() {
                       step="0.01"
                       value={grade.minScore}
                       onChange={(event) => updateLetterGrade(index, { minScore: Number(event.target.value) })}
+                      disabled={!isManager}
                       required
                     />
                   </Field>
-                  <button
-                    type="button"
-                    className="btn-ghost text-xs text-red-600"
-                    onClick={() =>
-                      setGradeScale((previous) => ({
-                        ...previous,
-                        letterGrades: previous.letterGrades.filter((_, position) => position !== index)
-                      }))
-                    }
-                  >
-                    Remove
-                  </button>
+                  {isManager && (
+                    <button
+                      type="button"
+                      className="btn-ghost text-xs text-red-600"
+                      onClick={() =>
+                        setGradeScale((previous) => ({
+                          ...previous,
+                          letterGrades: previous.letterGrades.filter((_, position) => position !== index)
+                        }))
+                      }
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              className="btn-ghost"
-              onClick={() =>
-                setGradeScale((previous) => ({
-                  ...previous,
-                  letterGrades: [
-                    ...previous.letterGrades,
-                    { letter: '', minScore: 0, coefficient: 0 }
-                  ]
-                }))
-              }
-            >
-              Add letter grade
-            </button>
-            <button type="submit" className="btn-primary" disabled={scaleBusy}>
-              Save grade scale
-            </button>
-          </div>
+          {isManager && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() =>
+                  setGradeScale((previous) => ({
+                    ...previous,
+                    letterGrades: [
+                      ...previous.letterGrades,
+                      { letter: '', minScore: 0, coefficient: 0 }
+                    ]
+                  }))
+                }
+              >
+                Add letter grade
+              </button>
+              <button type="submit" className="btn-primary" disabled={scaleBusy}>
+                Save grade scale
+              </button>
+            </div>
+          )}
         </form>
       </Card>
 
-      {courseId && (
+      {courseId && isManager && (
+        <Card
+          title="Exam weights"
+          subtitle="Read-only: the assigned teacher manages the weights for this course."
+        >
+          {weightsConfigured ? (
+            <Table head={['Exam', 'Weight %']}>
+              {weights.map((weight, index) => (
+                <tr key={index}>
+                  <td className="px-3 py-2 font-medium text-ink">{weight.examType}</td>
+                  <td className="px-3 py-2">{weight.weightPercentage}%</td>
+                </tr>
+              ))}
+            </Table>
+          ) : (
+            <Empty>No exam weights configured yet.</Empty>
+          )}
+        </Card>
+      )}
+
+      {courseId && !isManager && (
         <Card title="Exam weights (grade range)" subtitle="Type any exam name; weights must add up to 100% and scores use the 0-100 range.">
           <form className="space-y-3" onSubmit={saveWeights}>
             {weights.map((weight, index) => (
-              <div key={`${weight.examType}-${index}`} className="grid gap-3 sm:grid-cols-[1fr_130px_auto] sm:items-end">
+              <div key={index} className="grid gap-3 sm:grid-cols-[1fr_130px_auto] sm:items-end">
                 <Field label="Exam name">
                   <input
                     className="input"
@@ -646,7 +680,7 @@ export default function GradesAnalysisPage() {
         </Card>
       )}
 
-      {courseId && studentId && (
+      {courseId && studentId && !isManager && (
         <Card title="Grade entry" subtitle="Score range: 0-100. A make-up score overrides the FINAL score.">
           <form className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:items-end" onSubmit={saveGrade}>
             <SearchableSelect

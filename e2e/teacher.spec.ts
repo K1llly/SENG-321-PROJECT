@@ -71,28 +71,15 @@ test.describe("Teacher flow", () => {
     await expect(classCard.getByRole("row", { name: otherCourseName })).toHaveCount(0);
   });
 
-  test("US-04 configures pass/fail score and letter grade intervals", async ({ page }) => {
+  test("US-04 the grade scale is read-only for teachers", async ({ page }) => {
     await page.goto("/dashboard/grading");
     await expect(pageTitle(page, "Grades & Report Analysis")).toBeVisible();
 
     const form = card(page, "Pass/fail and letter grade scale");
-    await form.getByLabel("Passing score (0-100)").fill("55");
-    await form.getByRole("button", { name: "Add letter grade" }).click();
-    await form.getByLabel("Letter").nth(0).fill("a");
-    await form.getByLabel("Minimum score (0-100)").nth(0).fill("85");
-    await form.getByRole("button", { name: "Add letter grade" }).click();
-    await form.getByLabel("Letter").nth(1).fill("b");
-    await form.getByLabel("Minimum score (0-100)").nth(1).fill("70");
-    await form.getByRole("button", { name: "Save grade scale" }).click();
-    await expectMessage(page, "Grade scale saved.");
-
-    await page.reload();
-    const reloaded = card(page, "Pass/fail and letter grade scale");
-    await expect(reloaded.getByLabel("Passing score (0-100)")).toHaveValue("55");
-    await expect(reloaded.getByLabel("Letter").nth(0)).toHaveValue("A");
-    await expect(reloaded.getByLabel("Minimum score (0-100)").nth(0)).toHaveValue("85");
-    await expect(reloaded.getByLabel("Letter").nth(1)).toHaveValue("B");
-    await expect(reloaded.getByLabel("Minimum score (0-100)").nth(1)).toHaveValue("70");
+    await expect(form.getByText("Read-only: only a manager can change the grade scale.")).toBeVisible();
+    await expect(form.getByLabel("Passing score (0-100)")).toBeDisabled();
+    await expect(form.getByRole("button", { name: "Save grade scale" })).toHaveCount(0);
+    await expect(form.getByRole("button", { name: "Add letter grade" })).toHaveCount(0);
   });
 
   test("US-04 accepts custom exam names and grades them", async ({ page }) => {
@@ -102,8 +89,11 @@ test.describe("Teacher flow", () => {
 
     const weights = card(page, "Exam weights (grade range)");
     await expect(weights).toBeVisible();
-    await weights.getByLabel("Exam name").nth(0).fill("quiz 1");
-    await weights.getByLabel("Exam name").nth(1).fill("project");
+    await weights.getByLabel("Exam name").nth(0).fill("");
+    await weights.getByLabel("Exam name").nth(0).pressSequentially("quiz 1");
+    await expect(weights.getByLabel("Exam name").nth(0)).toHaveValue("quiz 1");
+    await weights.getByLabel("Exam name").nth(1).fill("");
+    await weights.getByLabel("Exam name").nth(1).pressSequentially("project");
     await weights.getByLabel("Weight %").nth(0).fill("40");
     await weights.getByLabel("Weight %").nth(1).fill("60");
     await weights.getByRole("button", { name: "Save weights" }).click();

@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { MANAGER, PASSWORD, TEACHER, unique } from "./support/api";
+import {
+  ApiUser,
+  MANAGER,
+  PASSWORD,
+  TEACHER,
+  createClassroom,
+  saveOrganization,
+  unique
+} from "./support/api";
 import { removeOrganization } from "./support/db";
 import { card, expectMessage, pageTitle, signIn, stat } from "./support/ui";
 
@@ -82,5 +90,44 @@ test.describe("Manager flow", () => {
       await expect(stat(page, "Status")).toHaveText("Full");
       await expect(page.getByRole("button", { name: "Enroll" })).toBeDisabled();
     });
+  });
+
+  test("manager configures the grade scale and reviews exam weights read-only", async ({
+    page,
+    request
+  }) => {
+    const manager = await ApiUser.login(request, MANAGER.username);
+    await saveOrganization(manager, { passingScore: 50, absenceThreshold: 10 });
+    const room = await createClassroom(manager);
+
+    await signIn(page, MANAGER.username);
+    await page.getByRole("link", { name: "Grades & Report Analysis", exact: true }).click();
+    await expect(pageTitle(page, "Grades & Report Analysis")).toBeVisible();
+
+    const scale = card(page, "Pass/fail and letter grade scale");
+    await scale.getByLabel("Passing score (0-100)").fill("55");
+    await scale.getByRole("button", { name: "Add letter grade" }).click();
+    await scale.getByLabel("Letter").nth(0).fill("a");
+    await scale.getByLabel("Minimum score (0-100)").nth(0).fill("85");
+    await scale.getByRole("button", { name: "Add letter grade" }).click();
+    await scale.getByLabel("Letter").nth(1).fill("b");
+    await scale.getByLabel("Minimum score (0-100)").nth(1).fill("70");
+    await scale.getByRole("button", { name: "Save grade scale" }).click();
+    await expectMessage(page, "Grade scale saved.");
+
+    await page.reload();
+    const reloaded = card(page, "Pass/fail and letter grade scale");
+    await expect(reloaded.getByLabel("Passing score (0-100)")).toHaveValue("55");
+    await expect(reloaded.getByLabel("Letter").nth(0)).toHaveValue("A");
+    await expect(reloaded.getByLabel("Minimum score (0-100)").nth(0)).toHaveValue("85");
+    await expect(reloaded.getByLabel("Letter").nth(1)).toHaveValue("B");
+    await expect(reloaded.getByLabel("Minimum score (0-100)").nth(1)).toHaveValue("70");
+
+    await page.getByLabel("Class").selectOption({ label: room.className });
+    await expect(card(page, "Exam weights")).toBeVisible();
+    await expect(card(page, "Exam weights (grade range)")).toHaveCount(0);
+    await expect(card(page, "Grade entry")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save weights" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Save grade", exact: true })).toHaveCount(0);
   });
 });

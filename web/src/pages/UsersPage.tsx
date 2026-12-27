@@ -101,7 +101,12 @@ export default function UsersPage() {
   }
 
   async function removeUser(user: User) {
-    if (!window.confirm(`Delete ${user.username}? This cannot be undone.`)) return
+    if (
+      !window.confirm(
+        `Delete ${user.username}? This permanently removes the account, including grades, attendance and enrollment records. Deactivate the user instead to keep their history.`
+      )
+    )
+      return
     setBusy(true)
     setError(null)
     setMessage(null)

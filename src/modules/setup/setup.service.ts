@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error";
 import { PRESET_TEMPLATES, isValidSubtype, listPresetTemplates } from "./setup.presets";
@@ -87,12 +88,16 @@ export async function saveActivePreset(input: UpdatePresetInput) {
     subtype = null;
   }
 
+  const institutionTypeChanged =
+    existing !== null && existing.institutionType !== input.institutionType;
+
   const data = {
     institutionType: input.institutionType,
     academicTerm: input.academicTerm,
     passingScore: input.passingScore ?? template.passingScore,
     absenceThreshold:
       input.absenceThreshold === undefined ? template.absenceThreshold : input.absenceThreshold,
+    ...(institutionTypeChanged ? { letterGrades: Prisma.DbNull } : {}),
     organizationName: keepOrSet(input.organizationName, existing?.organizationName),
     subtype,
     city: keepOrSet(input.city, existing?.city),

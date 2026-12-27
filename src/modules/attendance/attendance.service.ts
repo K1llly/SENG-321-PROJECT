@@ -127,8 +127,8 @@ export async function getAttendanceOverview(query: AttendanceOverviewQuery) {
     orderBy: { updatedAt: "desc" },
     select: { absenceThreshold: true }
   });
-  const unexcusedLimit = preset?.absenceThreshold ?? 10;
-  const totalLimit = unexcusedLimit * 3;
+  const unexcusedLimit = preset?.absenceThreshold ?? null;
+  const totalLimit = unexcusedLimit === null ? null : unexcusedLimit * 3;
   const students = await prisma.user.findMany({
     where: {
       role: "STUDENT",
@@ -161,10 +161,12 @@ export async function getAttendanceOverview(query: AttendanceOverviewQuery) {
     const late = count("LATE");
     const total = unexcused + excused;
     let status: "OK" | "WARNING" | "FAILED" = "OK";
-    if (unexcused > unexcusedLimit || total > totalLimit) {
-      status = "FAILED";
-    } else if (unexcused >= unexcusedLimit || total >= totalLimit) {
-      status = "WARNING";
+    if (unexcusedLimit !== null && totalLimit !== null) {
+      if (unexcused > unexcusedLimit || total > totalLimit) {
+        status = "FAILED";
+      } else if (unexcused >= unexcusedLimit || total >= totalLimit) {
+        status = "WARNING";
+      }
     }
     const classNames = [
       ...new Set(student.enrollments.map((enrollment) => enrollment.classroom.name))

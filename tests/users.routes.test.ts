@@ -9,7 +9,8 @@ const prismaMock = vi.hoisted(() => ({
     findFirst: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
-    delete: vi.fn()
+    delete: vi.fn(),
+    count: vi.fn()
   }
 }));
 
@@ -34,6 +35,7 @@ const userRow = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prismaMock.user.count.mockResolvedValue(1);
 });
 
 describe("user management routes", () => {

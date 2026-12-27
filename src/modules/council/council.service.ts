@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error";
 import type { CreateCouncilCaseInput } from "./council.schema";
@@ -65,11 +66,22 @@ export async function createCouncilCase(input: CreateCouncilCaseInput) {
   if (existing) {
     throw new HttpError(409, "An open council case already exists for this student", "COUNCIL_CASE_EXISTS");
   }
-  const row = await prisma.councilCase.create({
-    data: { studentId: input.studentId, reason: input.reason },
-    include: caseInclude
-  });
-  return toCouncilCase(row as CouncilCaseRow);
+  try {
+    const row = await prisma.councilCase.create({
+      data: { studentId: input.studentId, reason: input.reason },
+      include: caseInclude
+    });
+    return toCouncilCase(row as CouncilCaseRow);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      throw new HttpError(
+        409,
+        "An open council case already exists for this student",
+        "COUNCIL_CASE_EXISTS"
+      );
+    }
+    throw error;
+  }
 }
 
 export async function resolveCouncilCase(caseId: string, decision: string) {

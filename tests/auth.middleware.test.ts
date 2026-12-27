@@ -2,13 +2,22 @@ import type { Role } from "@prisma/client";
 import express, { type Express, type RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { env } from "../src/config/env";
+
+const prismaMock = vi.hoisted(() => ({ user: { count: vi.fn() } }));
+vi.mock("../src/lib/prisma", () => ({ prisma: prismaMock }));
+
 import { authenticate, authorize } from "../src/middleware/auth";
 import { errorHandler } from "../src/middleware/error";
 import type { AuthenticatedRequest } from "../src/types/auth";
 
 const validPayload = { userId: "u1", username: "teacher_ahmet", role: "TEACHER" };
+
+beforeEach(() => {
+  prismaMock.user.count.mockReset();
+  prismaMock.user.count.mockResolvedValue(1);
+});
 
 function appWith(...middleware: RequestHandler[]): Express {
   const app = express();
@@ -41,6 +50,14 @@ describe("authenticate (US-01, AC-01.4)", () => {
 
   it("rejects a request without a token", async () => {
     const response = await request(appWith(authenticate)).get("/protected");
+
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("UNAUTHORIZED");
+  });
+
+  it("rejects a valid token when the account is inactive or deleted", async () => {
+    prismaMock.user.count.mockResolvedValueOnce(0);
+    const response = await callWith(`Bearer ${jwt.sign(validPayload, env.jwtSecret)}`);
 
     expect(response.status).toBe(401);
     expect(response.body.code).toBe("UNAUTHORIZED");

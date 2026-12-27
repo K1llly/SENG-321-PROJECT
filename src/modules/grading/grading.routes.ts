@@ -8,7 +8,7 @@ gradingRouter.use(authenticate);
 gradingRouter.get("/grade-scale", asyncHandler(controller.getGradeScaleHandler));
 gradingRouter.put(
   "/grade-scale",
-  authorize("TEACHER", "MANAGER"),
+  authorize("MANAGER"),
   asyncHandler(controller.updateGradeScaleHandler)
 );
 
@@ -17,7 +17,7 @@ coursesRouter.use(authenticate);
 coursesRouter.get("/:courseId/exam-config", asyncHandler(controller.getExamConfigHandler));
 coursesRouter.put(
   "/:courseId/exam-config",
-  authorize("TEACHER", "MANAGER"),
+  authorize("TEACHER"),
   asyncHandler(controller.updateExamConfigHandler)
 );
 
@@ -25,7 +25,7 @@ export const studentsRouter = Router();
 studentsRouter.use(authenticate);
 studentsRouter.post(
   "/:studentId/grades",
-  authorize("TEACHER", "MANAGER"),
+  authorize("TEACHER"),
   asyncHandler(controller.addGradeHandler)
 );
 studentsRouter.get("/:studentId/report-card", asyncHandler(controller.getReportCardHandler));

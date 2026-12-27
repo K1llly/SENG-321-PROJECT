@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +11,7 @@ const prismaMock = vi.hoisted(() => ({
     create: vi.fn(),
     update: vi.fn()
   },
-  user: { findFirst: vi.fn(), findMany: vi.fn() },
+  user: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn() },
   institutionPreset: { findFirst: vi.fn() }
 }));
 
@@ -43,6 +44,7 @@ const caseRow = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prismaMock.user.count.mockResolvedValue(1);
 });
 
 describe("council routes", () => {
@@ -76,6 +78,34 @@ describe("council routes", () => {
       unexcused: 11,
       status: "FAILED"
     });
+  });
+
+  it("returns no absence limit when the institution has none", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({ absenceThreshold: null });
+    prismaMock.user.findMany.mockResolvedValue([
+      {
+        id: studentId,
+        fullName: "Student One",
+        username: "student_one",
+        enrollments: [
+          {
+            classroom: { name: "9-A" },
+            attendance: Array.from({ length: 11 }, () => ({ status: "ABSENT" }))
+          }
+        ]
+      }
+    ]);
+
+    const response = await request(createApp())
+      .get("/attendance/overview")
+      .set("Authorization", `Bearer ${tokenFor("MANAGER")}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      limits: { unexcusedLimit: null, totalLimit: null },
+      summary: { failed: 0, warning: 0, ok: 1 }
+    });
+    expect(response.body.rows[0]).toMatchObject({ unexcused: 11, status: "OK" });
   });
 
   it("forbids teachers from the attendance overview and council routes", async () => {
@@ -125,6 +155,25 @@ describe("council routes", () => {
       .send({ studentId, reason: "Absence" });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.code).toBe("COUNCIL_CASE_EXISTS");
+  });
+
+  it("returns 409 when a parallel request creates the open case first", async () => {
+    prismaMock.user.findFirst.mockResolvedValue({ id: studentId });
+    prismaMock.councilCase.findFirst.mockResolvedValue(null);
+    prismaMock.councilCase.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "test"
+      })
+    );
+
+    const response = await request(createApp())
+      .post("/council-cases")
+      .set("Authorization", `Bearer ${tokenFor("MANAGER")}`)
+      .send({ studentId, reason: "Absence" });
+
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe("COUNCIL_CASE_EXISTS");
   });
 
   it("resolves an open council case", async () => {

@@ -408,7 +408,7 @@ paths:
     put:
       operationId: updateGradeScale
       tags: [Grading]
-      summary: Configure the pass/fail threshold and letter-grade intervals (US-04, MANAGER/TEACHER)
+      summary: Configure the pass/fail threshold and letter-grade intervals (US-04, MANAGER)
       description: >-
         Saves the passing score and letter-grade minimum scores on the active institution preset.
         Letter grades are stored from the highest minimum score down; letters and minimum scores must be unique.
@@ -458,7 +458,7 @@ paths:
       operationId: updateExamConfig
       tags: [Grading]
       summary: Replace the exam weights of a course; the weights must sum to 100 (US-03)
-      description: The assigned teacher or a manager may configure the course's exam names and weights.
+      description: Only the teacher assigned to the course may configure its exam names and weights; managers can review them.
       parameters:
         - $ref: '#/components/parameters/CourseId'
       requestBody:
@@ -558,7 +558,7 @@ paths:
       operationId: addGrade
       tags: [Grading]
       summary: Add an exam grade for a student (US-03)
-      description: Records one exam score (0-100) for a configured exam name of a course; the assigned teacher or a manager may add grades.
+      description: Records one exam score (0-100) for a configured exam name of a course; only the teacher assigned to the course may add grades.
       parameters:
         - $ref: '#/components/parameters/StudentId'
       requestBody:

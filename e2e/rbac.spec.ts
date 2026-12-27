@@ -95,14 +95,14 @@ const forbidden: Rule[] = [
   },
   {
     name: "change exam weights",
-    actors: ["otherTeacher", "student"],
+    actors: ["manager", "otherTeacher", "student"],
     method: "PUT",
     path: (room) => `/courses/${room.courseId}/exam-config`,
     data: () => examConfig
   },
   {
     name: "enter a grade",
-    actors: ["otherTeacher", "student"],
+    actors: ["manager", "otherTeacher", "student"],
     method: "POST",
     path: (room) => `/students/${room.student.id}/grades`,
     data: grade
@@ -228,6 +228,13 @@ const forbidden: Rule[] = [
     method: "PUT",
     path: () => "/teachers/me/availability",
     data: () => onlyFreeAt([])
+  },
+  {
+    name: "change the grade scale",
+    actors: ["teacher", "student"],
+    method: "PUT",
+    path: () => "/grading/grade-scale",
+    data: () => ({ passingScore: 95, letterGrades: [] })
   }
 ];
 

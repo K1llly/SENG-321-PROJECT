@@ -114,7 +114,9 @@ export default function AttendanceCouncilPage() {
           title="Attendance risk and council"
           subtitle={
             overview
-              ? `Limits: ${overview.limits.unexcusedLimit} unexcused / ${overview.limits.totalLimit} total absences`
+              ? overview.limits.unexcusedLimit === null || overview.limits.totalLimit === null
+                ? 'No absence limit set for this institution.'
+                : `Limits: ${overview.limits.unexcusedLimit} unexcused / ${overview.limits.totalLimit} total absences`
               : undefined
           }
           actions={
