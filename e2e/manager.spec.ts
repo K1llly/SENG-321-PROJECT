@@ -103,6 +103,8 @@ test.describe("Manager flow", () => {
     await signIn(page, MANAGER.username);
     await page.getByRole("link", { name: "Grades & Report Analysis", exact: true }).click();
     await expect(pageTitle(page, "Grades & Report Analysis")).toBeVisible();
+    // The saved scale replaces the form values when it arrives, so wait for it before typing.
+    await page.waitForLoadState("networkidle");
 
     const scale = card(page, "Pass/fail and letter grade scale");
     await scale.getByLabel("Passing score (0-100)").fill("55");
