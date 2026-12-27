@@ -16,7 +16,7 @@ const prismaMock = vi.hoisted(() => ({
   },
   teacherAvailability: { findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn() },
   course: { findMany: vi.fn(), findUnique: vi.fn() },
-  user: { findFirst: vi.fn() },
+  user: { findFirst: vi.fn(), count: vi.fn() },
   enrollment: { findMany: vi.fn() },
   $executeRaw: vi.fn(),
   $transaction: vi.fn()
@@ -62,6 +62,7 @@ const slotRow = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prismaMock.user.count.mockResolvedValue(1);
   prismaMock.$transaction.mockImplementation((callback: (tx: typeof prismaMock) => unknown) =>
     callback(prismaMock)
   );

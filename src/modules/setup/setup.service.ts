@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error";
 import { PRESET_TEMPLATES, isValidSubtype, listPresetTemplates } from "./setup.presets";
@@ -8,6 +9,7 @@ interface StoredPreset {
   institutionType: keyof typeof PRESET_TEMPLATES;
   academicTerm: string;
   passingScore: number;
+  letterGrades: unknown;
   absenceThreshold: number | null;
   organizationName: string | null;
   subtype: string | null;
@@ -43,7 +45,9 @@ function withTemplate(preset: StoredPreset) {
     reportName: template.reportName,
     termStructure: template.termStructure,
     gradeLevels: template.gradeLevels,
-    letterGrades: template.letterGrades,
+    letterGrades: Array.isArray(preset.letterGrades)
+      ? preset.letterGrades
+      : template.letterGrades,
     suggestedExamWeights: template.suggestedExamWeights
   };
 }
@@ -84,12 +88,16 @@ export async function saveActivePreset(input: UpdatePresetInput) {
     subtype = null;
   }
 
+  const institutionTypeChanged =
+    existing !== null && existing.institutionType !== input.institutionType;
+
   const data = {
     institutionType: input.institutionType,
     academicTerm: input.academicTerm,
     passingScore: input.passingScore ?? template.passingScore,
     absenceThreshold:
       input.absenceThreshold === undefined ? template.absenceThreshold : input.absenceThreshold,
+    ...(institutionTypeChanged ? { letterGrades: Prisma.DbNull } : {}),
     organizationName: keepOrSet(input.organizationName, existing?.organizationName),
     subtype,
     city: keepOrSet(input.city, existing?.city),

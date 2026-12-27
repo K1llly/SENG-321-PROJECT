@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert, Card, Empty, Loading, Table } from '../components/ui'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import type { ClassRoom, Course } from '../types'
 
 interface ClassWithCourses {
@@ -9,8 +10,32 @@ interface ClassWithCourses {
   courses: Course[]
 }
 
+function isAssignedToTeacher(course: Course, teacherId: string | undefined): boolean {
+  return (course.teachers ?? []).some((assignment) => assignment.teacherId === teacherId)
+}
+
+async function loadClassWithAssignedCourses(
+  classroom: ClassRoom,
+  teacherId: string | undefined
+): Promise<ClassWithCourses> {
+  const courses = await api.classes.courses(classroom.id)
+  return {
+    classroom,
+    courses: courses.filter((course) => isAssignedToTeacher(course, teacherId))
+  }
+}
+
+async function loadAssignedClasses(teacherId: string | undefined): Promise<ClassWithCourses[]> {
+  const classes = await api.classes.list()
+  const withCourses = await Promise.all(
+    classes.map((classroom) => loadClassWithAssignedCourses(classroom, teacherId))
+  )
+  return withCourses.filter((entry) => entry.courses.length > 0)
+}
+
 export default function TeacherClassesPage() {
   const navigate = useNavigate()
+  const { user } = useAuth()
   const [rows, setRows] = useState<ClassWithCourses[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -19,13 +44,7 @@ export default function TeacherClassesPage() {
     let active = true
     void (async () => {
       try {
-        const classes = await api.classes.list()
-        const withCourses = await Promise.all(
-          classes.map(async (classroom) => ({
-            classroom,
-            courses: await api.classes.courses(classroom.id)
-          }))
-        )
+        const withCourses = await loadAssignedClasses(user?.id)
         if (active) {
           setRows(withCourses)
           setError(null)
@@ -39,7 +58,7 @@ export default function TeacherClassesPage() {
     return () => {
       active = false
     }
-  }, [])
+  }, [user?.id])
 
   if (loading) {
     return <Loading />

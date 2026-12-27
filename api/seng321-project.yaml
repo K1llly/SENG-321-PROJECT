@@ -390,6 +390,50 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /grading/grade-scale:
+    get:
+      operationId: getGradeScale
+      tags: [Grading]
+      summary: Get the pass/fail threshold and letter-grade intervals (US-04)
+      description: Returns the configured grading scale of the active institution preset.
+      responses:
+        '200':
+          description: The active grade scale
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradeScale'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      operationId: updateGradeScale
+      tags: [Grading]
+      summary: Configure the pass/fail threshold and letter-grade intervals (US-04, MANAGER)
+      description: >-
+        Saves the passing score and letter-grade minimum scores on the active institution preset.
+        Letter grades are stored from the highest minimum score down; letters and minimum scores must be unique.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGradeScale'
+      responses:
+        '200':
+          description: The saved grade scale
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradeScale'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
   /courses/{courseId}/exam-config:
     get:
       operationId: getExamConfig
@@ -414,7 +458,7 @@ paths:
       operationId: updateExamConfig
       tags: [Grading]
       summary: Replace the exam weights of a course; the weights must sum to 100 (US-03)
-      description: Only the teacher assigned to the course may configure its exam weights.
+      description: Only the teacher assigned to the course may configure its exam names and weights; managers can review them.
       parameters:
         - $ref: '#/components/parameters/CourseId'
       requestBody:
@@ -514,7 +558,7 @@ paths:
       operationId: addGrade
       tags: [Grading]
       summary: Add an exam grade for a student (US-03)
-      description: Records one exam score (0-100) for a configured exam type of a course; only the teacher assigned to the course may add grades.
+      description: Records one exam score (0-100) for a configured exam name of a course; only the teacher assigned to the course may add grades.
       parameters:
         - $ref: '#/components/parameters/StudentId'
       requestBody:
@@ -1150,7 +1194,10 @@ components:
 
     ExamType:
       type: string
-      enum: [MIDTERM, FINAL, MAKEUP, PERFORMANCE, WRITTEN_1, WRITTEN_2, LAB]
+      minLength: 1
+      maxLength: 60
+      description: Free-text exam name, stored uppercase (for example MIDTERM, QUIZ 1 or PROJECT).
+      example: "QUIZ 1"
 
     AttendanceStatus:
       type: string
@@ -1477,8 +1524,37 @@ components:
         courseId: { type: string, format: uuid }
         courseName: { type: string, example: "Mathematics" }
         weightedAverage: { type: number, format: float, example: 65.5 }
+        letterGrade: { type: string, example: "BB" }
         totalWeight: { type: number, format: float, example: 100 }
         status: { $ref: '#/components/schemas/ReportStatus' }
+
+    GradeScale:
+      type: object
+      required: [passingScore, letterGrades]
+      properties:
+        passingScore: { type: number, format: float, minimum: 0, maximum: 100, example: 50 }
+        letterGrades:
+          type: array
+          description: Ordered from the highest minimum score down.
+          items:
+            $ref: '#/components/schemas/LetterGrade'
+
+    UpdateGradeScale:
+      type: object
+      description: Letters are trimmed and uppercased; duplicate letters or minimum scores are rejected.
+      required: [passingScore, letterGrades]
+      properties:
+        passingScore: { type: number, format: float, minimum: 0, maximum: 100, example: 50 }
+        letterGrades:
+          type: array
+          maxItems: 30
+          items:
+            type: object
+            required: [letter, minScore]
+            properties:
+              letter: { type: string, minLength: 1, maxLength: 10, example: "AA" }
+              minScore: { type: number, format: float, minimum: 0, maximum: 100, example: 90 }
+              coefficient: { type: number, format: float, minimum: 0, maximum: 4, default: 0, example: 4 }
 
     ReportCard:
       type: object
@@ -1487,6 +1563,7 @@ components:
         studentId: { type: string, format: uuid }
         status: { $ref: '#/components/schemas/ReportStatus' }
         finalAverage: { type: number, format: float, example: 65.5 }
+        finalLetterGrade: { type: string, example: "BB" }
         generatedAt: { type: string, format: date-time }
         courses:
           type: array

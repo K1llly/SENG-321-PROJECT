@@ -2,8 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   ApiUser,
   MANAGER,
+  createAccount,
   createClassroom,
   saveOrganization,
+  unique,
   type Classroom
 } from "./support/api";
 import { card, expectMessage, pageTitle, signIn } from "./support/ui";
@@ -33,7 +35,7 @@ test.describe("Teacher flow", () => {
     await form.getByLabel("Student").selectOption({ label: room.student.fullName });
     await form.getByLabel("Make-up (FINAL)").setChecked(examType === "MAKEUP");
     if (examType !== "MAKEUP") {
-      await form.getByLabel("Exam type").selectOption(examType);
+      await form.getByLabel("Exam name").fill(examType);
     }
     await form.getByLabel("Score").fill(score);
 
@@ -43,6 +45,100 @@ test.describe("Teacher flow", () => {
     expect(await (await saved).json()).toMatchObject({ isMakeUp: examType === "MAKEUP" });
     await expectMessage(page, "Grade saved.");
   }
+
+  test("only assigned courses appear in the teacher panel", async ({ page, request }) => {
+    const manager = await ApiUser.login(request, MANAGER.username);
+    const otherTeacher = await createAccount(manager, "TEACHER");
+    const otherCourseName = unique("Other Course");
+    const { id: otherCourseId } = await manager.must<{ id: string }>(
+      "POST",
+      `/classes/${room.classId}/courses`,
+      { name: otherCourseName }
+    );
+    await manager.must("POST", `/classes/${room.classId}/teachers`, {
+      courseId: otherCourseId,
+      teacherId: otherTeacher.id
+    });
+
+    const teacherApi = await ApiUser.login(request, room.teacher.username);
+    const courses = await teacherApi.must<{ id: string }[]>("GET", `/classes/${room.classId}/courses`);
+    expect(courses.map((course) => course.id)).toEqual([room.courseId]);
+
+    await page.goto("/dashboard/my-classes");
+    await expect(pageTitle(page, "My Classes")).toBeVisible();
+    const classCard = card(page, room.className);
+    await expect(classCard.getByRole("row", { name: room.courseName })).toBeVisible();
+    await expect(classCard.getByRole("row", { name: otherCourseName })).toHaveCount(0);
+  });
+
+  test("US-04 the grade scale is read-only for teachers", async ({ page }) => {
+    await page.goto("/dashboard/grading");
+    await expect(pageTitle(page, "Grades & Report Analysis")).toBeVisible();
+
+    const form = card(page, "Pass/fail and letter grade scale");
+    await expect(form.getByText("Read-only: only a manager can change the grade scale.")).toBeVisible();
+    await expect(form.getByLabel("Passing score (0-100)")).toBeDisabled();
+    await expect(form.getByRole("button", { name: "Save grade scale" })).toHaveCount(0);
+    await expect(form.getByRole("button", { name: "Add letter grade" })).toHaveCount(0);
+  });
+
+  test("US-04 accepts custom exam names and grades them", async ({ page }) => {
+    await page.goto("/dashboard/grading");
+    await expect(pageTitle(page, "Grades & Report Analysis")).toBeVisible();
+    await page.getByLabel("Class").selectOption({ label: room.className });
+
+    const weights = card(page, "Exam weights (grade range)");
+    await expect(weights).toBeVisible();
+    await weights.getByLabel("Exam name").nth(0).fill("");
+    await weights.getByLabel("Exam name").nth(0).pressSequentially("quiz 1");
+    await expect(weights.getByLabel("Exam name").nth(0)).toHaveValue("quiz 1");
+    await weights.getByLabel("Exam name").nth(1).fill("");
+    await weights.getByLabel("Exam name").nth(1).pressSequentially("project");
+    await weights.getByLabel("Weight %").nth(0).fill("40");
+    await weights.getByLabel("Weight %").nth(1).fill("60");
+    await weights.getByRole("button", { name: "Save weights" }).click();
+    await expectMessage(page, "Exam weights saved.");
+    await expect(weights.getByLabel("Exam name").nth(0)).toHaveValue("QUIZ 1");
+    await expect(weights.getByLabel("Exam name").nth(1)).toHaveValue("PROJECT");
+
+    const gradeForm = card(page, "Grade entry");
+    const examInput = gradeForm.getByLabel("Exam name");
+    await expect(examInput).toHaveValue("QUIZ 1");
+    await examInput.click();
+    await expect(gradeForm.getByRole("option", { name: "QUIZ 1" })).toBeVisible();
+    await expect(gradeForm.getByRole("option", { name: "PROJECT" })).toBeVisible();
+    await examInput.fill("proj");
+    await expect(gradeForm.getByRole("option", { name: "QUIZ 1" })).toHaveCount(0);
+    await gradeForm.getByRole("option", { name: "PROJECT" }).click();
+    await expect(examInput).toHaveValue("PROJECT");
+    await gradeForm.getByLabel("Score").fill("80");
+    const saved = page.waitForResponse((response) => response.url().endsWith("/grades"));
+    await gradeForm.getByRole("button", { name: "Save grade" }).click();
+    expect((await saved).ok()).toBe(true);
+    await expectMessage(page, "Grade saved.");
+  });
+
+  test("US-04 grade entry student picker searches enrolled students", async ({ page, request }) => {
+    const manager = await ApiUser.login(request, MANAGER.username);
+    const extra = await createAccount(manager, "STUDENT");
+    await manager.must("POST", `/classes/${room.classId}/enrollments`, { studentId: extra.id });
+
+    await page.goto("/dashboard/grading");
+    await expect(pageTitle(page, "Grades & Report Analysis")).toBeVisible();
+    await page.getByLabel("Class").selectOption({ label: room.className });
+
+    const form = card(page, "Grade entry");
+    const studentInput = form.getByLabel("Student");
+    await expect(studentInput).toHaveValue(room.student.fullName);
+    await studentInput.click();
+    await expect(form.getByRole("option", { name: room.student.fullName })).toBeVisible();
+    await expect(form.getByRole("option", { name: extra.fullName })).toBeVisible();
+
+    await studentInput.fill(extra.fullName);
+    await expect(form.getByRole("option", { name: room.student.fullName })).toHaveCount(0);
+    await form.getByRole("option", { name: extra.fullName }).click();
+    await expect(studentInput).toHaveValue(extra.fullName);
+  });
 
   test("US-04 exam weights must add up to 100%", async ({ page }) => {
     await saveWeights(page, "40", "50");

@@ -118,7 +118,11 @@ describe.runIf(runIntegration)("US-01 auth integration", () => {
     await prisma.user.update({ where: { id: created.id }, data: { isActive: false } });
     await expect(
       login({ username: "login_user_it", password: "StrongPassword123!" })
-    ).rejects.toMatchObject({ status: 401, code: "INVALID_CREDENTIALS" });
+    ).rejects.toMatchObject({
+      status: 403,
+      code: "ACCOUNT_INACTIVE",
+      message: "Your account is inactive, please contact your manager for further information."
+    });
   });
 
   it("returns active user profile and rejects inactive or unknown user ids", async () => {

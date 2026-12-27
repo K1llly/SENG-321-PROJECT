@@ -19,6 +19,9 @@ const service = vi.hoisted(() => ({
 
 vi.mock("../src/modules/mock-exams/mock-exams.service", () => service);
 
+const prismaMock = vi.hoisted(() => ({ user: { count: vi.fn() } }));
+vi.mock("../src/lib/prisma", () => ({ prisma: prismaMock }));
+
 import { createApp } from "../src/app";
 
 type Role = "MANAGER" | "TEACHER" | "STUDENT";
@@ -55,6 +58,7 @@ const routes: { method: Method; path: string; roles: Role[]; status: number; han
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prismaMock.user.count.mockResolvedValue(1);
   for (const handler of Object.values(service)) {
     handler.mockResolvedValue({});
   }
