@@ -1,19 +1,34 @@
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error";
 import type { AuthUser } from "../../types/auth";
-import type { AddGradeInput, ExamConfigItem, ReportCardQuery } from "./grading.schema";
+import { PRESET_TEMPLATES } from "../setup/setup.presets";
+import { letterGradeSchema } from "./grading.schema";
+import type {
+  AddGradeInput,
+  ExamConfigItem,
+  LetterGradeItem,
+  ReportCardQuery,
+  UpdateGradeScaleInput
+} from "./grading.schema";
 
 type ReportStatusValue = "PROVISIONAL" | "PASSED" | "FAILED";
+type InstitutionTypeValue = keyof typeof PRESET_TEMPLATES;
 
 interface CourseLike {
   id: string;
   name: string;
 }
 
+interface GradingScale {
+  passingScore: number;
+  letterGrades: LetterGradeItem[];
+}
+
 interface CourseReport {
   courseId: string;
   courseName: string;
   weightedAverage?: number;
+  letterGrade?: string;
   totalWeight: number;
   status: ReportStatusValue;
 }
@@ -26,6 +41,48 @@ interface ReportPair {
 
 function roundToTwo(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+function normalizeExamType(value: string): string {
+  return value.trim().toUpperCase();
+}
+
+function sortLetterGrades(grades: LetterGradeItem[]): LetterGradeItem[] {
+  return [...grades].sort((left, right) => right.minScore - left.minScore);
+}
+
+function parseLetterGrades(value: unknown): LetterGradeItem[] | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const result = letterGradeSchema.array().safeParse(value);
+  return result.success ? sortLetterGrades(result.data) : null;
+}
+
+function templateLetterGrades(institutionType: unknown): LetterGradeItem[] {
+  return PRESET_TEMPLATES[institutionType as InstitutionTypeValue]?.letterGrades ?? [];
+}
+
+function scaleFromPreset(preset: {
+  passingScore: number;
+  letterGrades?: unknown;
+  institutionType?: unknown;
+}): GradingScale {
+  return {
+    passingScore: preset.passingScore,
+    letterGrades:
+      parseLetterGrades(preset.letterGrades) ?? templateLetterGrades(preset.institutionType)
+  };
+}
+
+function letterGradeFor(
+  letterGrades: LetterGradeItem[],
+  score: number | undefined
+): string | undefined {
+  if (score === undefined) {
+    return undefined;
+  }
+  return letterGrades.find((grade) => score >= grade.minScore)?.letter;
 }
 
 function assertWeightsSumTo100(weights: ExamConfigItem[]): void {
@@ -48,19 +105,19 @@ function assertWeightsSumTo100(weights: ExamConfigItem[]): void {
   }
 }
 
-async function getActivePassingScore(): Promise<number> {
+async function getActiveGradeScale(): Promise<GradingScale> {
   const preset = await prisma.institutionPreset.findFirst({
     orderBy: { updatedAt: "desc" },
-    select: { passingScore: true }
+    select: { passingScore: true, letterGrades: true, institutionType: true }
   });
-  return preset?.passingScore ?? 50;
+  return preset ? scaleFromPreset(preset) : { passingScore: 50, letterGrades: [] };
 }
 
-async function resolvePassingScore(
+async function resolveGradeScale(
   presetId: string | null,
-  fallback: number,
-  cache: Map<string, number>
-): Promise<number> {
+  fallback: GradingScale,
+  cache: Map<string, GradingScale>
+): Promise<GradingScale> {
   if (!presetId) {
     return fallback;
   }
@@ -72,11 +129,36 @@ async function resolvePassingScore(
 
   const preset = await prisma.institutionPreset.findUnique({
     where: { id: presetId },
-    select: { passingScore: true }
+    select: { passingScore: true, letterGrades: true, institutionType: true }
   });
-  const passingScore = preset?.passingScore ?? fallback;
-  cache.set(presetId, passingScore);
-  return passingScore;
+  const scale = preset ? scaleFromPreset(preset) : fallback;
+  cache.set(presetId, scale);
+  return scale;
+}
+
+export async function getGradeScale(): Promise<GradingScale> {
+  return getActiveGradeScale();
+}
+
+export async function updateGradeScale(input: UpdateGradeScaleInput): Promise<GradingScale> {
+  const existing = await prisma.institutionPreset.findFirst({
+    orderBy: { updatedAt: "desc" },
+    select: { id: true }
+  });
+  if (!existing) {
+    throw new HttpError(404, "The institution has not been set up yet", "PRESET_NOT_FOUND");
+  }
+
+  const letterGrades = sortLetterGrades(input.letterGrades);
+  const saved = await prisma.institutionPreset.update({
+    where: { id: existing.id },
+    data: {
+      passingScore: input.passingScore,
+      letterGrades
+    },
+    select: { passingScore: true, letterGrades: true, institutionType: true }
+  });
+  return scaleFromPreset(saved);
 }
 
 async function assertTeacherAssigned(courseId: string, teacherId: string): Promise<void> {
@@ -147,7 +229,7 @@ export async function getExamConfig(courseId: string, requester: AuthUser) {
 
   const configs = await prisma.examConfig.findMany({
     where: { courseId },
-    orderBy: { examType: "asc" }
+    orderBy: { createdAt: "asc" }
   });
 
   return configs.map((config) => ({
@@ -162,11 +244,17 @@ export async function updateExamConfig(
   weights: ExamConfigItem[],
   requester: AuthUser
 ) {
-  await assertTeacherAssigned(courseId, requester.id);
-  assertWeightsSumTo100(weights);
+  if (requester.role === "TEACHER") {
+    await assertTeacherAssigned(courseId, requester.id);
+  }
+  const normalizedWeights = weights.map((weight) => ({
+    ...weight,
+    examType: normalizeExamType(weight.examType)
+  }));
+  assertWeightsSumTo100(normalizedWeights);
 
   const existing = await prisma.examConfig.findMany({ where: { courseId } });
-  const incomingTypes = new Set(weights.map((weight) => weight.examType));
+  const incomingTypes = new Set(normalizedWeights.map((weight) => weight.examType));
   const toRemove = existing.filter((config) => !incomingTypes.has(config.examType));
 
   for (const config of toRemove) {
@@ -181,7 +269,7 @@ export async function updateExamConfig(
   }
 
   await prisma.$transaction(async (tx) => {
-    for (const weight of weights) {
+    for (const weight of normalizedWeights) {
       await tx.examConfig.upsert({
         where: { courseId_examType: { courseId, examType: weight.examType } },
         update: { weightPercentage: weight.weightPercentage },
@@ -203,14 +291,15 @@ export async function updateExamConfig(
 
 export async function addGrade(studentId: string, input: AddGradeInput, requester: AuthUser) {
   const isMakeUp = input.isMakeUp ?? false;
-  if (isMakeUp && input.examType !== "FINAL") {
+  const inputExamType = normalizeExamType(input.examType);
+  if (isMakeUp && inputExamType !== "FINAL") {
     throw new HttpError(
       400,
       "A make-up score must be entered against the FINAL exam",
       "INVALID_MAKEUP_EXAM"
     );
   }
-  if (!isMakeUp && input.examType === "MAKEUP") {
+  if (!isMakeUp && inputExamType === "MAKEUP") {
     throw new HttpError(
       400,
       "Enter a make-up score with isMakeUp=true on the FINAL exam",
@@ -218,7 +307,9 @@ export async function addGrade(studentId: string, input: AddGradeInput, requeste
     );
   }
 
-  await assertTeacherAssigned(input.courseId, requester.id);
+  if (requester.role === "TEACHER") {
+    await assertTeacherAssigned(input.courseId, requester.id);
+  }
 
   const student = await prisma.user.findFirst({
     where: { id: studentId, role: "STUDENT", isActive: true },
@@ -244,7 +335,7 @@ export async function addGrade(studentId: string, input: AddGradeInput, requeste
     throw new HttpError(404, "Student is not enrolled in this course", "NOT_ENROLLED");
   }
 
-  const targetType = isMakeUp ? "FINAL" : input.examType;
+  const targetType = isMakeUp ? "FINAL" : inputExamType;
   const examConfig = await prisma.examConfig.findUnique({
     where: { courseId_examType: { courseId: input.courseId, examType: targetType } },
     select: { id: true }
@@ -307,11 +398,11 @@ function courseStatus(
 async function computeCourseReport(
   enrollmentId: string,
   course: CourseLike,
-  passingScore: number
+  gradeScale: GradingScale
 ): Promise<CourseReport> {
   const configs = await prisma.examConfig.findMany({
     where: { courseId: course.id },
-    orderBy: { examType: "asc" }
+    orderBy: { createdAt: "asc" }
   });
   const grades = await prisma.grade.findMany({
     where: { enrollmentId, examConfig: { courseId: course.id } }
@@ -336,13 +427,22 @@ async function computeCourseReport(
 
   const weightedAverage = weightOfScored > 0 ? roundToTwo(weightedSum / weightOfScored) : null;
   const weightsComplete = Math.abs(totalWeight - 100) <= 1e-6;
+  const letterGrade = letterGradeFor(
+    gradeScale.letterGrades,
+    weightedAverage === null ? undefined : weightedAverage
+  );
 
   return {
     courseId: course.id,
     courseName: course.name,
     ...(weightedAverage !== null ? { weightedAverage } : {}),
+    ...(letterGrade ? { letterGrade } : {}),
     totalWeight,
-    status: courseStatus(weightsComplete && allScored, weightedAverage, passingScore)
+    status: courseStatus(
+      weightsComplete && allScored,
+      weightedAverage,
+      gradeScale.passingScore
+    )
   };
 }
 
@@ -451,16 +551,16 @@ export async function getReportCard(
     throw new HttpError(404, "Student not found", "STUDENT_NOT_FOUND");
   }
 
-  const fallbackPassingScore = await getActivePassingScore();
+  const fallbackScale = await getActiveGradeScale();
   const pairs = query.courseId
     ? [await getSingleCoursePair(studentId, query.courseId, requester)]
     : await getAllCoursePairs(studentId, requester);
 
-  const presetCache = new Map<string, number>();
+  const presetCache = new Map<string, GradingScale>();
   const courses: CourseReport[] = [];
   for (const pair of pairs) {
-    const passingScore = await resolvePassingScore(pair.presetId, fallbackPassingScore, presetCache);
-    courses.push(await computeCourseReport(pair.enrollmentId, pair.course, passingScore));
+    const gradeScale = await resolveGradeScale(pair.presetId, fallbackScale, presetCache);
+    courses.push(await computeCourseReport(pair.enrollmentId, pair.course, gradeScale));
   }
 
   if (query.final) {
@@ -480,11 +580,13 @@ export async function getReportCard(
     averages.length > 0 ? roundToTwo(averages.reduce((sum, value) => sum + value, 0) / averages.length) : undefined;
 
   const status = overallStatus(courses);
+  const finalLetterGrade = letterGradeFor(fallbackScale.letterGrades, finalAverage);
 
   return {
     studentId,
     status,
     finalAverage,
+    ...(finalLetterGrade ? { finalLetterGrade } : {}),
     generatedAt: new Date().toISOString(),
     courses
   };

@@ -9,7 +9,7 @@ const prismaMock = vi.hoisted(() => ({
   course: { create: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
   courseTeacher: { create: vi.fn(), findFirst: vi.fn() },
   enrollment: { count: vi.fn(), create: vi.fn(), findUnique: vi.fn() },
-  user: { findFirst: vi.fn() },
+  user: { findFirst: vi.fn(), count: vi.fn() },
   $queryRaw: vi.fn(),
   $transaction: vi.fn()
 }));
@@ -42,6 +42,7 @@ function uniqueViolation() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  prismaMock.user.count.mockResolvedValue(1);
   prismaMock.$transaction.mockImplementation((callback: (tx: typeof prismaMock) => unknown) =>
     callback(prismaMock)
   );

@@ -161,10 +161,16 @@ export async function getClassDetail(user: AuthUser, classId: string) {
     user.role === "STUDENT"
       ? classroom.enrollments.filter((enrollment) => enrollment.studentId === user.id)
       : classroom.enrollments;
+  const courses =
+    user.role === "TEACHER"
+      ? classroom.courses.filter((course) =>
+          course.teachers.some((assignment) => assignment.teacherId === user.id)
+        )
+      : classroom.courses;
 
   return {
     ...toClassRoom(classroom),
-    courses: classroom.courses.map(toCourse),
+    courses: courses.map(toCourse),
     enrollments
   };
 }
@@ -199,7 +205,12 @@ export async function listCourses(user: AuthUser, classId: string) {
   await assertClassAccess(user, classId);
 
   const courses = await prisma.course.findMany({
-    where: { classroomId: classId },
+    where: {
+      classroomId: classId,
+      ...(user.role === "TEACHER"
+        ? { teachers: { some: { teacherId: user.id } } }
+        : {})
+    },
     orderBy: { createdAt: "asc" },
     include: { teachers: true }
   });

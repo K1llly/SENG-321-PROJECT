@@ -4,13 +4,9 @@ export interface MenuItem {
   key: string
   label: string
   path: string
-  disabled?: boolean
 }
 
-/**
- * Role-based menu. Items whose backend endpoint is not in the Sprint 3 API are
- * shown greyed out (like the Figma prototype placeholders) and are not clickable.
- */
+/** Role-based navigation; every entry maps to a working screen. */
 export function menuFor(role: Role): MenuItem[] {
   if (role === 'MANAGER') {
     return [
@@ -19,11 +15,10 @@ export function menuFor(role: Role): MenuItem[] {
       { key: 'users', label: 'Users & Assignments', path: '/dashboard/users' },
       { key: 'organization', label: 'Organization', path: '/dashboard/organization' },
       { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable' },
-      { key: 'grading', label: 'Grades & Report Analysis', path: '/dashboard/grading', disabled: true },
-      { key: 'weights', label: 'Grade Weights', path: '/dashboard/weights', disabled: true },
       { key: 'mock', label: 'Mock Exams', path: '/dashboard/mock-exams' },
-      { key: 'council', label: 'Attendance & Council', path: '/dashboard/council', disabled: true },
-      { key: 'reports', label: 'Report / Transcript Center', path: '/dashboard/reports', disabled: true }
+      { key: 'grading', label: 'Grades & Report Analysis', path: '/dashboard/grading' },
+      { key: 'council', label: 'Attendance & Council', path: '/dashboard/council' },
+      { key: 'reports', label: 'Report / Transcript Center', path: '/dashboard/reports' }
     ]
   }
 
@@ -32,15 +27,16 @@ export function menuFor(role: Role): MenuItem[] {
       { key: 'my-classes', label: 'My Classes', path: '/dashboard/my-classes' },
       { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable' },
       { key: 'availability', label: 'Availability', path: '/dashboard/availability' },
+      { key: 'grades', label: 'Grades & Report Analysis', path: '/dashboard/grades' },
       { key: 'mock', label: 'Mock Exam Results', path: '/dashboard/mock-results' }
     ]
   }
 
   return [
     { key: 'report', label: 'Report Card', path: '/dashboard/report-card' },
+    { key: 'weights', label: 'Grade Weights', path: '/dashboard/weights' },
     { key: 'attendance', label: 'Attendance', path: '/dashboard/attendance' },
     { key: 'timetable', label: 'Timetable', path: '/dashboard/timetable' },
-    { key: 'grades', label: 'My Grades', path: '/dashboard/grades', disabled: true },
     { key: 'mock', label: 'Mock Exams', path: '/dashboard/mock-exams' }
   ]
 }

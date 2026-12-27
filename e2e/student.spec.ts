@@ -49,6 +49,29 @@ test.describe("Student flow", () => {
     await expect(stat(page, "Status")).toHaveText("PASSED");
   });
 
+  test("US-04 the Grade Weights page lists only the student's enrolled courses", async ({ page, request }) => {
+    const manager = await ApiUser.login(request, MANAGER.username);
+    const otherRoom = await createClassroom(manager);
+    await teacher.must("PUT", `/courses/${room.courseId}/exam-config`, {
+      weights: [
+        { examType: "MIDTERM", weightPercentage: 40 },
+        { examType: "FINAL", weightPercentage: 60 }
+      ]
+    });
+
+    await signIn(page, room.student.username);
+    const link = page.getByRole("link", { name: "Grade Weights", exact: true });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(pageTitle(page, "Grade Weights")).toBeVisible();
+
+    const policies = card(page, /Course weight policies/);
+    await expect(policies.locator("tbody tr")).toHaveCount(1);
+    const enrolled = policies.getByRole("row", { name: room.courseName });
+    await expect(enrolled).toContainText("MIDTERM 40% / FINAL 60%");
+    await expect(policies.getByRole("row", { name: otherRoom.courseName })).toHaveCount(0);
+  });
+
   test("US-03 the attendance page counts each status and warns over the limit", async ({ page }) => {
     const days = { "2026-12-01": "PRESENT", "2026-12-02": "ABSENT", "2026-12-03": "LATE", "2026-12-04": "EXCUSED" };
     const record = (date: string, status: string) =>

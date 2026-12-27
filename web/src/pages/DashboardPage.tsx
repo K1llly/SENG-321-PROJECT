@@ -88,7 +88,7 @@ export default function DashboardPage() {
 
       <Card
         title="Term status"
-        subtitle="Modules whose backend endpoint is not part of the current API are greyed out in the sidebar."
+        subtitle="Organization, classes and capacity are managed from the sidebar."
       >
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
           <div>

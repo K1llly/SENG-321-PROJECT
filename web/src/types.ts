@@ -1,6 +1,6 @@
 export type Role = 'MANAGER' | 'TEACHER' | 'STUDENT'
 
-export type ExamType = 'MIDTERM' | 'FINAL' | 'PERFORMANCE' | 'WRITTEN_1' | 'WRITTEN_2' | 'LAB' | 'MAKEUP'
+export type ExamType = string
 
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED'
 
@@ -68,6 +68,7 @@ export interface CourseReport {
   courseId: string
   courseName: string
   weightedAverage?: number
+  letterGrade?: string
   totalWeight: number
   status: ReportStatus
 }
@@ -76,8 +77,14 @@ export interface ReportCard {
   studentId: string
   status: ReportStatus
   finalAverage?: number
+  finalLetterGrade?: string
   generatedAt: string
   courses: CourseReport[]
+}
+
+export interface GradeScale {
+  passingScore: number
+  letterGrades: LetterGrade[]
 }
 
 export interface AttendanceRecord {
@@ -373,4 +380,39 @@ export interface SaveMockExamResultsInput {
     studentId: string
     sections: Array<{ sectionId: string; correct: number; wrong: number }>
   }>
+}
+
+export type AttendanceRiskStatus = 'OK' | 'WARNING' | 'FAILED'
+
+export interface AttendanceOverviewRow {
+  studentId: string
+  fullName: string
+  username: string
+  className: string | null
+  unexcused: number
+  excused: number
+  late: number
+  total: number
+  status: AttendanceRiskStatus
+}
+
+export interface AttendanceOverview {
+  limits: { unexcusedLimit: number | null; totalLimit: number | null }
+  summary: { failed: number; warning: number; ok: number }
+  rows: AttendanceOverviewRow[]
+}
+
+export type CouncilCaseStatus = 'OPEN' | 'RESOLVED'
+
+export interface CouncilCase {
+  id: string
+  studentId: string
+  fullName: string
+  username: string
+  className: string | null
+  reason: string
+  status: CouncilCaseStatus
+  decision: string | null
+  createdAt: string
+  updatedAt: string
 }

@@ -3,19 +3,23 @@ import { Shell } from './components/Shell'
 import { Loading } from './components/ui'
 import { useAuth } from './lib/auth'
 import { homeFor } from './lib/menu'
+import AttendanceCouncilPage from './pages/AttendanceCouncilPage'
 import AvailabilityPage from './pages/AvailabilityPage'
 import ClassDetailPage from './pages/ClassDetailPage'
 import ClassesPage from './pages/ClassesPage'
 import DashboardPage from './pages/DashboardPage'
+import GradesAnalysisPage from './pages/GradesAnalysisPage'
 import LoginPage from './pages/LoginPage'
 import MockExamsPage from './pages/MockExamsPage'
 import OrganizationPage from './pages/OrganizationPage'
+import ReportsPage from './pages/ReportsPage'
 import StudentAttendancePage from './pages/StudentAttendancePage'
 import StudentReportPage from './pages/StudentReportPage'
 import TeacherClassesPage from './pages/TeacherClassesPage'
 import TeacherCoursePage from './pages/TeacherCoursePage'
 import TimetablePage from './pages/TimetablePage'
 import UsersPage from './pages/UsersPage'
+import WeightsPage from './pages/WeightsPage'
 
 function ProtectedLayout() {
   const { user, loading, logout } = useAuth()
@@ -68,6 +72,11 @@ export default function App() {
         <Route path="/dashboard/availability" element={<AvailabilityPage />} />
         <Route path="/dashboard/mock-exams" element={<MockExamsPage />} />
         <Route path="/dashboard/mock-results" element={<MockExamsPage />} />
+        <Route path="/dashboard/grading" element={<GradesAnalysisPage />} />
+        <Route path="/dashboard/grades" element={<GradesAnalysisPage />} />
+        <Route path="/dashboard/weights" element={<WeightsPage />} />
+        <Route path="/dashboard/council" element={<AttendanceCouncilPage />} />
+        <Route path="/dashboard/reports" element={<ReportsPage />} />
         <Route path="/dashboard/my-classes" element={<TeacherClassesPage />} />
         <Route
           path="/dashboard/my-classes/:classId/courses/:courseId"

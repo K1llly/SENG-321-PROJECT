@@ -32,11 +32,10 @@ Created by the API seed (`npx prisma db seed`); password `Password123!`:
 Working screens against the Sprint 3 API:
 
 - **Login** (JWT) and role-based shell.
-- **Manager:** dashboard, classes & capacity, class detail (courses/teacher assignment/enrollment), users (list + create), institution setup, timetable planner and mock exam templates/sessions/results.
+- **Manager:** dashboard, classes & capacity, class detail (courses/teacher assignment/enrollment), users (search, create, reset password, activate/deactivate, delete), institution setup, timetable planner, mock exam templates/sessions/results, grades & report analysis, grade weight overview, attendance risk & council cases, and report/transcript center.
 - **Teacher:** my classes, course detail (exam weights, grade entry, attendance), availability grid, published timetable and mock exam result entry.
 - **Student:** report card (provisional/final), attendance summary, published timetable and mock exam results/net scores.
 
-Menu entries whose backend endpoint is not part of the current API are shown greyed out as
-placeholders (council, report/transcript center, exam-results comparison).
+Every sidebar entry maps to a working screen; unclickable placeholder items have been removed.
 
 Set `VITE_API_URL` to point at a different API origin (defaults to `/api`).

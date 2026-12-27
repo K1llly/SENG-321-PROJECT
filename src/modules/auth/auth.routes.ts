@@ -13,3 +13,6 @@ export const usersRouter = Router();
 usersRouter.use(authenticate, authorize("MANAGER"));
 usersRouter.get("/", asyncHandler(controller.listUsersHandler));
 usersRouter.post("/", asyncHandler(controller.createUserHandler));
+usersRouter.patch("/:userId/password", asyncHandler(controller.resetPasswordHandler));
+usersRouter.patch("/:userId/status", asyncHandler(controller.updateUserStatusHandler));
+usersRouter.delete("/:userId", asyncHandler(controller.deleteUserHandler));

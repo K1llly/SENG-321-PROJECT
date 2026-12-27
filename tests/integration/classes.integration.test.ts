@@ -6,7 +6,8 @@ import {
   createCourse,
   enrollStudent,
   getClassDetail,
-  listClasses
+  listClasses,
+  listCourses
 } from "../../src/modules/classes/classes.service";
 
 const runIntegration = process.env.RUN_INTEGRATION === "1";
@@ -26,6 +27,7 @@ async function clearDomainData(): Promise<void> {
 describe.runIf(runIntegration)("US-02 classes integration", () => {
   let managerId: string;
   let teacherId: string;
+  let teacherTwoId: string;
   let studentAId: string;
   let studentBId: string;
 
@@ -51,6 +53,14 @@ describe.runIf(runIntegration)("US-02 classes integration", () => {
     const teacherUser = await prisma.user.create({
       data: { username: "teacher_it", passwordHash: "x", fullName: "Teacher IT", role: "TEACHER" }
     });
+    const teacherTwoUser = await prisma.user.create({
+      data: {
+        username: "teacher_two_it",
+        passwordHash: "x",
+        fullName: "Teacher Two IT",
+        role: "TEACHER"
+      }
+    });
     const studentOne = await prisma.user.create({
       data: { username: "student_a_it", passwordHash: "x", fullName: "Student A", role: "STUDENT" }
     });
@@ -60,6 +70,7 @@ describe.runIf(runIntegration)("US-02 classes integration", () => {
 
     managerId = managerUser.id;
     teacherId = teacherUser.id;
+    teacherTwoId = teacherTwoUser.id;
     studentAId = studentOne.id;
     studentBId = studentTwo.id;
   });
@@ -142,6 +153,23 @@ describe.runIf(runIntegration)("US-02 classes integration", () => {
 
     const studentClasses = await listClasses(studentA());
     expect(studentClasses.map((item) => item.id)).toContain(created.id);
+  });
+
+  it("returns only assigned courses to each teacher", async () => {
+    const created = await createClass({ name: "Math F", capacity: 5 });
+    const algebra = await createCourse(created.id, { name: "Algebra" });
+    const geometry = await createCourse(created.id, { name: "Geometry" });
+    await assignTeacher(created.id, { courseId: algebra.id, teacherId });
+    await assignTeacher(created.id, { courseId: geometry.id, teacherId: teacherTwoId });
+
+    const detail = await getClassDetail(teacher(), created.id);
+    expect(detail.courses.map((course) => course.id)).toEqual([algebra.id]);
+
+    const courses = await listCourses(teacher(), created.id);
+    expect(courses.map((course) => course.id)).toEqual([algebra.id]);
+
+    const managerCourses = await listCourses(manager(), created.id);
+    expect(managerCourses.map((course) => course.id).sort()).toEqual([algebra.id, geometry.id].sort());
   });
 
   it("rejects a duplicate class name even without a preset", async () => {

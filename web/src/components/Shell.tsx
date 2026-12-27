@@ -104,9 +104,6 @@ export function Shell({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="hidden h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 sm:flex">
-              🔔
-            </span>
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary-100 text-sm font-semibold text-primary-700">
               {initials(user.fullName)}
             </div>
@@ -160,26 +157,17 @@ function SidebarContent({
         )}
       </div>
       <nav className="flex-1 space-y-1 p-3">
-        {menu.map((item) =>
-          item.disabled ? (
-            <span key={item.key} className="nav-item nav-item-disabled" aria-disabled>
-              {item.label}
-            </span>
-          ) : (
-            <NavLink
-              key={item.key}
-              to={item.path}
-              end={item.path === '/dashboard'}
-              className={({ isActive }) => `nav-item ${isActive ? 'nav-item-active' : ''}`}
-            >
-              {item.label}
-            </NavLink>
-          )
-        )}
+        {menu.map((item) => (
+          <NavLink
+            key={item.key}
+            to={item.path}
+            end={item.path === '/dashboard'}
+            className={({ isActive }) => `nav-item ${isActive ? 'nav-item-active' : ''}`}
+          >
+            {item.label}
+          </NavLink>
+        ))}
       </nav>
-      <p className="px-4 py-4 text-xs leading-relaxed text-slate-500">
-        Grey items are placeholders outside the current API.
-      </p>
     </div>
   )
 }

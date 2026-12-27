@@ -12,7 +12,7 @@ const prismaMock = vi.hoisted(() => ({
     deleteMany: vi.fn()
   },
   grade: { findMany: vi.fn(), count: vi.fn(), upsert: vi.fn() },
-  institutionPreset: { findFirst: vi.fn(), findUnique: vi.fn() },
+  institutionPreset: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   $transaction: vi.fn()
 }));
 
@@ -21,8 +21,10 @@ vi.mock("../src/lib/prisma", () => ({ prisma: prismaMock }));
 import {
   addGrade,
   getExamConfig,
+  getGradeScale,
   getReportCard,
-  updateExamConfig
+  updateExamConfig,
+  updateGradeScale
 } from "../src/modules/grading/grading.service";
 
 const manager = { id: "manager-1", username: "manager", role: "MANAGER" as const };
@@ -112,6 +114,110 @@ describe("updateExamConfig", () => {
 
     expect(prismaMock.examConfig.upsert).toHaveBeenCalledTimes(2);
     expect(result).toHaveLength(2);
+  });
+
+  it("stores custom exam names normalized to uppercase", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({ id: "c1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ courseId: "c1" });
+    prismaMock.examConfig.findMany.mockResolvedValue([]);
+    prismaMock.$transaction.mockImplementation(async (callback: (tx: typeof prismaMock) => unknown) =>
+      callback(prismaMock)
+    );
+
+    await updateExamConfig(
+      "c1",
+      [{ examType: " quiz 1 ", weightPercentage: 100 }],
+      teacher
+    );
+
+    expect(prismaMock.examConfig.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { courseId_examType: { courseId: "c1", examType: "QUIZ 1" } },
+        create: { courseId: "c1", examType: "QUIZ 1", weightPercentage: 100 }
+      })
+    );
+  });
+});
+
+describe("grade scale", () => {
+  it("returns the saved passing score and sorts letter intervals from highest to lowest", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({
+      passingScore: 60,
+      institutionType: "HIGH_SCHOOL",
+      letterGrades: [
+        { letter: "B", minScore: 70, coefficient: 3 },
+        { letter: "A", minScore: 90, coefficient: 4 }
+      ]
+    });
+
+    await expect(getGradeScale()).resolves.toEqual({
+      passingScore: 60,
+      letterGrades: [
+        { letter: "A", minScore: 90, coefficient: 4 },
+        { letter: "B", minScore: 70, coefficient: 3 }
+      ]
+    });
+  });
+
+  it("falls back to the institution template when no custom letter grades are stored", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({
+      passingScore: 60,
+      institutionType: "UNIVERSITY",
+      letterGrades: null
+    });
+
+    const scale = await getGradeScale();
+
+    expect(scale.letterGrades.length).toBeGreaterThan(0);
+    expect(scale.letterGrades[0]).toMatchObject({ letter: "AA", minScore: 90 });
+  });
+
+  it("returns safe defaults when no institution preset exists", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue(null);
+
+    await expect(getGradeScale()).resolves.toEqual({ passingScore: 50, letterGrades: [] });
+  });
+
+  it("persists a sorted grade scale on the active preset", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({ id: "preset-1" });
+    prismaMock.institutionPreset.update.mockResolvedValue({
+      passingScore: 55,
+      institutionType: "HIGH_SCHOOL",
+      letterGrades: [
+        { letter: "A", minScore: 85, coefficient: 4 },
+        { letter: "B", minScore: 70, coefficient: 3 }
+      ]
+    });
+
+    const result = await updateGradeScale({
+      passingScore: 55,
+      letterGrades: [
+        { letter: "B", minScore: 70, coefficient: 3 },
+        { letter: "A", minScore: 85, coefficient: 4 }
+      ]
+    });
+
+    expect(prismaMock.institutionPreset.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "preset-1" },
+        data: {
+          passingScore: 55,
+          letterGrades: [
+            { letter: "A", minScore: 85, coefficient: 4 },
+            { letter: "B", minScore: 70, coefficient: 3 }
+          ]
+        }
+      })
+    );
+    expect(result.letterGrades.map((grade) => grade.letter)).toEqual(["A", "B"]);
+  });
+
+  it("rejects saving a grade scale before institution setup", async () => {
+    prismaMock.institutionPreset.findFirst.mockResolvedValue(null);
+
+    await expect(
+      updateGradeScale({ passingScore: 50, letterGrades: [] })
+    ).rejects.toMatchObject({ status: 404, code: "PRESET_NOT_FOUND" });
   });
 });
 
@@ -271,6 +377,37 @@ describe("getReportCard", () => {
     const result = await getReportCard("s1", { final: false }, teacher);
 
     expect(result.courses[0].weightedAverage).toBe(50);
+  });
+
+  it("assigns the configured letter grade to courses and the overall average", async () => {
+    baseMocks(40);
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({
+      passingScore: 50,
+      institutionType: "HIGH_SCHOOL",
+      letterGrades: [
+        { letter: "A", minScore: 50, coefficient: 4 },
+        { letter: "F", minScore: 0, coefficient: 0 }
+      ]
+    });
+
+    const result = await getReportCard("s1", { final: false }, teacher);
+
+    expect(result.courses[0].letterGrade).toBe("A");
+    expect(result.finalLetterGrade).toBe("A");
+  });
+
+  it("omits the letter grade when the average is below every configured interval", async () => {
+    baseMocks(40);
+    prismaMock.institutionPreset.findFirst.mockResolvedValue({
+      passingScore: 50,
+      institutionType: "HIGH_SCHOOL",
+      letterGrades: [{ letter: "A", minScore: 90, coefficient: 4 }]
+    });
+
+    const result = await getReportCard("s1", { final: false }, teacher);
+
+    expect(result.courses[0]).not.toHaveProperty("letterGrade");
+    expect(result).not.toHaveProperty("finalLetterGrade");
   });
 
   it("uses the passing score of the class's own preset", async () => {

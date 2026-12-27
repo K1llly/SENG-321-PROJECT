@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app";
 import { prisma } from "../../src/lib/prisma";
 import { createUser, login } from "../../src/modules/auth/auth.service";
+import { getGradeScale, updateGradeScale } from "../../src/modules/grading/grading.service";
 import { getActivePreset, saveActivePreset } from "../../src/modules/setup/setup.service";
 
 const runIntegration = process.env.RUN_INTEGRATION === "1";
@@ -120,6 +121,29 @@ describe.runIf(runIntegration)("US-06 setup integration", () => {
     });
     expect(switched.subtype).toBeNull();
     expect(switched.absenceThreshold).toBeNull();
+  });
+
+  it("clears custom letter grades when the institution type changes", async () => {
+    await saveActivePreset({
+      institutionType: "UNIVERSITY",
+      academicTerm: "2026-2027 Fall"
+    });
+    const customGrades = [{ letter: "X", minScore: 0, coefficient: 0 }];
+    await updateGradeScale({ passingScore: 70, letterGrades: customGrades });
+
+    const primary = await saveActivePreset({
+      institutionType: "PRIMARY_SCHOOL",
+      academicTerm: "2026-2027 1st term"
+    });
+    expect(primary.letterGrades).toEqual([]);
+    expect((await getGradeScale()).letterGrades).toEqual([]);
+
+    await updateGradeScale({ passingScore: 70, letterGrades: customGrades });
+    const sameType = await saveActivePreset({
+      institutionType: "PRIMARY_SCHOOL",
+      academicTerm: "2026-2027 2nd term"
+    });
+    expect(sameType.letterGrades).toEqual(customGrades);
   });
 
   it("enforces role-based access on /setup routes via HTTP", async () => {
