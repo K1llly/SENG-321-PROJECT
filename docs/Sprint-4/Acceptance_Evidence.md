@@ -43,7 +43,7 @@ PASS  FR-ATT student cannot record attendance -> 403
 PASS  FR-ATT attendance recorded, re-submit updates instead of duplicating
 ```
 
-## 3. Sprint 4 modules — 14/14 passed
+## 3. Sprint 4 modules — 13/13 passed (6 scheduling + 7 mock exams)
 
 ### US-05 Hybrid scheduling
 
@@ -80,15 +80,14 @@ The net calculation matches FR-MOCK-04: `blank = 20 - (15 + 4) = 1`, `net = 15 -
 ## 5. Docker (one-command) check
 
 - `docker compose up --build` builds **PostgreSQL 16 + API + React/Nginx web** and runs migrations plus an idempotent seed (`docs/Sprint-4/Docker_Run_Guide.md`).
-- Delivered and smoke-tested by the DevOps owner in #84 on a clean clone; the guide lists the expected URLs (web `:8080`, API `:3000`, `/health`, `/api-docs`).
-- The reviewer's machine for this document had the Docker daemon disabled, so the container run itself was not repeated here; compose files and the workflow (`integration` job uses the same PostgreSQL 16 image) were verified in CI.
+- Verified independently by the reviewer (Serhat Eroğlu) on a clean copy of `64b69ea`: **all three containers became healthy**, migrations and the seed ran, the web app, `/health` and `/api-docs` returned `200`, and all three demo users could sign in. No CI job runs Docker Compose, so this manual clean-copy run is the Docker evidence.
 
 ## 6. Automated suites (for reference)
 
 | Suite | Result | Evidence |
 | :--- | :--- | :--- |
 | Unit / route | **285 tests passed**, 87.47 % lines / 77.15 % branches | `coverage/` artifact, CI `ci` job |
-| Integration (real PostgreSQL) | **259 tests**, 30 real-database | `docs/Sprint-4/Integration_Test_Report.md`, CI `integration` job |
+| Integration job (real PostgreSQL) | **317 tests** in total, **32 of them against a real PostgreSQL 16** | `docs/Sprint-4/Integration_Test_Report.md`, CI `integration` job |
 | E2E (Playwright) | **87/87** | `docs/Sprint-4/E2E_Test_Report.md`, CI `e2e` job |
 | SonarQube Quality Gate | **PASSED** (Security/Reliability/Maintainability A) | `docs/Sprint-4/SonarQube_Report.md`, CI `sonarqube` job |
 

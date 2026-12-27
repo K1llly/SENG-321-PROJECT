@@ -23,7 +23,7 @@ Demo accounts (password `Password123!`): `manager_gokay`, `teacher_ahmet`, `stud
 - **US-05 Hybrid scheduling:** teacher weekly availability, manual pinning (`isPinned`), conflict-free **Auto-Fill**, unplaced reporting (`INSUFFICIENT_TEACHER_AVAILABILITY`), publish → read-only timetable for teachers and students; planner and availability screens.
 - **US-07 Mock exams:** reusable templates (sections, question counts, `wrongPenaltyRatio`), sessions, result entry, automatic blank/net calculation, impact lock in K-12 (`affectsFinalGrade` false), separated student report; manager/teacher/student screens.
 - **One-command Docker:** `docker compose up --build` starts PostgreSQL + API + React/Nginx web with migrations and seed (`docs/Sprint-4/Docker_Run_Guide.md`).
-- **Tests:** 285 unit/route tests with **87.47 % line coverage**; 259 integration tests against PostgreSQL (30 real-database); 87 Playwright E2E tests.
+- **Tests:** 285 unit/route tests with **87.47 % line coverage**; **317 tests** in the integration job, **32 of them against a real PostgreSQL 16**; **87 Playwright E2E tests**.
 - **SonarQube:** CI job with a temporary SonarQube server — **Quality Gate passed**, Security/Reliability/Maintainability **A**.
 - **Sprint 4 evidence:** [`docs/Sprint-4/`](docs/Sprint-4) — [Acceptance evidence](docs/Sprint-4/Acceptance_Evidence.md) · [Scheduling](docs/Sprint-4/Scheduling.md) · [Mock exam UI](docs/Sprint-4/Mock_Exams_UI.md) · [Docker guide](docs/Sprint-4/Docker_Run_Guide.md) · [Integration report](docs/Sprint-4/Integration_Test_Report.md) · [E2E report](docs/Sprint-4/E2E_Test_Report.md) · [SonarQube report](docs/Sprint-4/SonarQube_Report.md) · [Technical debt](docs/Sprint-4/Technical_Debt_Report.md)
 

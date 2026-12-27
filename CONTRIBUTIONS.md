@@ -39,7 +39,7 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Links: issues [#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40), [#55](https://github.com/K1llly/SENG-321-PROJECT/issues/55) · Jira `SCRUM-32`, `SCRUM-36`
 
 **Sprint 4**
-* Verified the final product against US-01 … US-07 on the live deployment: **34 end-to-end checks** (core flows, scheduling, mock exams) in [`docs/Sprint-4/Acceptance_Evidence.md`](docs/Sprint-4/Acceptance_Evidence.md), on a freshly migrated and seeded Neon database.
+* Verified the final product against US-01 … US-07 on the live deployment: **33 end-to-end checks** (core flows, scheduling, mock exams) in [`docs/Sprint-4/Acceptance_Evidence.md`](docs/Sprint-4/Acceptance_Evidence.md), on a freshly migrated and seeded Neon database.
 * Prepared the demo data state used for the live demo (manager/teacher/student, 9-A/Matematik, 40/60 weights, 80/60 grades + make-up 90, attendance, availability, published schedule, mock exam template/session/result).
 * Reviewed the final PRs and assembled the final submission package.
 * Links: issue [#75](https://github.com/K1llly/SENG-321-PROJECT/issues/75) · Jira `SCRUM-48`
@@ -168,7 +168,8 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Links: PRs [#43](https://github.com/K1llly/SENG-321-PROJECT/pull/43), [#49](https://github.com/K1llly/SENG-321-PROJECT/pull/49)
 
 **Sprint 4**
-* Built the **Playwright E2E suite** and its CI job: 87 tests covering login/RBAC, grade entry and report card, scheduling and mock exams ([#79](https://github.com/K1llly/SENG-321-PROJECT/pull/79), [#85](https://github.com/K1llly/SENG-321-PROJECT/pull/85), [#88](https://github.com/K1llly/SENG-321-PROJECT/pull/88)); wrote [`docs/Sprint-4/E2E_Test_Report.md`](docs/Sprint-4/E2E_Test_Report.md).
+* Built the **Playwright E2E suite** and its CI job: **83 of the 87 tests** covering login/RBAC, grade entry and report card, scheduling and mock exams (the 4 mock-exam screen tests were added by Berkay in #86) ([#79](https://github.com/K1llly/SENG-321-PROJECT/pull/79), [#85](https://github.com/K1llly/SENG-321-PROJECT/pull/85), [#88](https://github.com/K1llly/SENG-321-PROJECT/pull/88)); wrote [`docs/Sprint-4/E2E_Test_Report.md`](docs/Sprint-4/E2E_Test_Report.md).
+* Reviewed the Sprint 4 PRs (#62–#64, #77, #82, #83, #86, #87).
 * Set up **SonarQube static analysis** in CI (temporary server, quality gate, artifact), fixed the critical findings, and produced the quality-gate and technical-debt reports ([#78](https://github.com/K1llly/SENG-321-PROJECT/pull/78), [#81](https://github.com/K1llly/SENG-321-PROJECT/pull/81)); added the mock exam API tests ([#80](https://github.com/K1llly/SENG-321-PROJECT/pull/80)).
 * Links: issues [#72](https://github.com/K1llly/SENG-321-PROJECT/issues/72), [#73](https://github.com/K1llly/SENG-321-PROJECT/issues/73), [#74](https://github.com/K1llly/SENG-321-PROJECT/issues/74)
 
