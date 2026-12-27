@@ -2,7 +2,7 @@
 
 **Project:** Education Management System (Modular OBS) · **Course:** SENG 321, Ankara Bilim University
 **Repository:** https://github.com/K1llly/SENG-321-PROJECT
-**Team size:** 6 · **Last updated:** 13 December 2026 (Sprint 3 submission)
+**Team size:** 6 · **Last updated:** 27 December 2026 (Final submission)
 
 Every team member works from their own GitHub account on a `feature/*` or `docs/*` branch and merges through a reviewed Pull Request; the links below are the evidence for each sprint.
 
@@ -11,6 +11,7 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 | Sprint 1 | Project foundation, RACI, Git-Flow, OpenAPI draft, initial backlog | [Release sprint-1](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-1) · PRs [#5](https://github.com/K1llly/SENG-321-PROJECT/pull/5)–[#8](https://github.com/K1llly/SENG-321-PROJECT/pull/8) |
 | Sprint 2 | SRS + backlog refinement (US-01…US-07), NFR, quality measures, Figma UI/UX, C4/UML architecture | [Release sprint-2](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-2) · Issues [#11](https://github.com/K1llly/SENG-321-PROJECT/issues/11)–[#17](https://github.com/K1llly/SENG-321-PROJECT/issues/17) · PRs [#19](https://github.com/K1llly/SENG-321-PROJECT/pull/19), [#20](https://github.com/K1llly/SENG-321-PROJECT/pull/20), [#24](https://github.com/K1llly/SENG-321-PROJECT/pull/24), [#25](https://github.com/K1llly/SENG-321-PROJECT/pull/25), [#26](https://github.com/K1llly/SENG-321-PROJECT/pull/26), [#27](https://github.com/K1llly/SENG-321-PROJECT/pull/27) |
 | Sprint 3 | Working MVP (API + React SPA): auth/RBAC, classes & capacity, attendance, grading + report card, setup wizard; CI pipeline and ≥ 50 % unit-test coverage | [Release sprint-3](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/sprint-3) · Issues [#36](https://github.com/K1llly/SENG-321-PROJECT/issues/36)–[#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40) · PRs [#41](https://github.com/K1llly/SENG-321-PROJECT/pull/41)–[#53](https://github.com/K1llly/SENG-321-PROJECT/pull/53)
+| Sprint 4 | Final product: US-05 hybrid scheduling, US-07 mock exams, one-command Docker, integration + E2E tests, SonarQube | [Release v1.0.0](https://github.com/K1llly/SENG-321-PROJECT/releases/tag/v1.0.0) · Issues [#65](https://github.com/K1llly/SENG-321-PROJECT/issues/65)–[#76](https://github.com/K1llly/SENG-321-PROJECT/issues/76) · PRs [#77](https://github.com/K1llly/SENG-321-PROJECT/pull/77)–[#88](https://github.com/K1llly/SENG-321-PROJECT/pull/88) |
 
 ---
 
@@ -37,6 +38,12 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Delivered the demo/submission tooling: Swagger UI at `/api-docs`, the 5-minute demo script ([`docs/Sprint-3/Demo_Script.md`](docs/Sprint-3/Demo_Script.md)), the UI acceptance evidence and the `v0.1.0-mvp` release package ([#55](https://github.com/K1llly/SENG-321-PROJECT/issues/55)).
 * Links: issues [#40](https://github.com/K1llly/SENG-321-PROJECT/issues/40), [#55](https://github.com/K1llly/SENG-321-PROJECT/issues/55) · Jira `SCRUM-32`, `SCRUM-36`
 
+**Sprint 4**
+* Verified the final product against US-01 … US-07 on the live deployment: **34 end-to-end checks** (core flows, scheduling, mock exams) in [`docs/Sprint-4/Acceptance_Evidence.md`](docs/Sprint-4/Acceptance_Evidence.md), on a freshly migrated and seeded Neon database.
+* Prepared the demo data state used for the live demo (manager/teacher/student, 9-A/Matematik, 40/60 weights, 80/60 grades + make-up 90, attendance, availability, published schedule, mock exam template/session/result).
+* Reviewed the final PRs and assembled the final submission package.
+* Links: issue [#75](https://github.com/K1llly/SENG-321-PROJECT/issues/75) · Jira `SCRUM-48`
+
 
 ## 2. Yağmur Deniz Biçer (s230201051)
 
@@ -58,6 +65,11 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Set up the Sprint 3 board: Epic `SCRUM-22` with the cards `S3-01` … `S3-11`, their owners and story points, and mapped every card to its GitHub issue.
 * Tracked the board and the blockers up to the 14 December deadline; owns the evidence package, the `sprint-3` release/tag and the Teams submission.
 * Links: issues [#36](https://github.com/K1llly/SENG-321-PROJECT/issues/36), [#39](https://github.com/K1llly/SENG-321-PROJECT/issues/39) · Jira `SCRUM-23`, `SCRUM-33`
+
+**Sprint 4**
+* Set up and tracked the Sprint 4 board: Epic `SCRUM-37` with cards `S4-01` … `S4-12`, owners and story points, mapped to the GitHub issues (#65–#76).
+* Owned the final evidence verification, the `v1.0.0` release/tag and the Teams final package.
+* Links: issue [#65](https://github.com/K1llly/SENG-321-PROJECT/issues/65) · Jira `SCRUM-38`, `SCRUM-49`
 
 
 ## 3. Berkay Kervan (s230204007)
@@ -82,6 +94,11 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Delivered the React MVP frontend (S3-12, [#54](https://github.com/K1llly/SENG-321-PROJECT/issues/54)) from his own account: `web/` with login, manager dashboard/classes/users/setup, teacher classes/weights/grades/attendance, student report card and attendance, the greyed placeholder menus for the final-sprint modules, and the CI `web` job ([#59](https://github.com/K1llly/SENG-321-PROJECT/pull/59)).
 * Links: issues [#2](https://github.com/K1llly/SENG-321-PROJECT/issues/2), [#3](https://github.com/K1llly/SENG-321-PROJECT/issues/3), [#4](https://github.com/K1llly/SENG-321-PROJECT/issues/4), [#54](https://github.com/K1llly/SENG-321-PROJECT/issues/54)
 
+**Sprint 4**
+* Implemented **US-05 hybrid scheduling** end to end: teacher availability, manual pinning, conflict-free Auto-Fill with unplaced reporting, publish flow and the manager planner / teacher availability screens ([#82](https://github.com/K1llly/SENG-321-PROJECT/pull/82)).
+* Implemented the **US-07 mock exam UI** for manager, teacher and student, including the template editor, session form, result entry with partial/blank handling and the student net report ([#86](https://github.com/K1llly/SENG-321-PROJECT/pull/86)).
+* Links: issues [#66](https://github.com/K1llly/SENG-321-PROJECT/issues/66), [#67](https://github.com/K1llly/SENG-321-PROJECT/issues/67), [#69](https://github.com/K1llly/SENG-321-PROJECT/issues/69)
+
 
 ## 4. Muhammed Ökmen (s260204316)
 
@@ -103,6 +120,11 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Implemented the setup wizard core with MEB, university and course presets ([#52](https://github.com/K1llly/SENG-321-PROJECT/pull/52)).
 * Links: issues [#9](https://github.com/K1llly/SENG-321-PROJECT/issues/9), [#22](https://github.com/K1llly/SENG-321-PROJECT/issues/22)
 
+**Sprint 4**
+* Implemented the **US-07 mock exam API**: templates and sections, sessions, result entry, automatic blank/net calculation, K-12 grade-impact lock and per-student result scoping ([#77](https://github.com/K1llly/SENG-321-PROJECT/pull/77)).
+* Delivered the mobile-responsive web layout, student names in teacher grade entry/attendance and the richer high-school/university setup presets ([#62](https://github.com/K1llly/SENG-321-PROJECT/pull/62), [#63](https://github.com/K1llly/SENG-321-PROJECT/pull/63), [#64](https://github.com/K1llly/SENG-321-PROJECT/pull/64)).
+* Links: issue [#68](https://github.com/K1llly/SENG-321-PROJECT/issues/68)
+
 
 ## 5. Reyhan Çetin (s230201056)
 
@@ -120,6 +142,11 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Created the GitHub Actions CI workflow (install, Prisma generate, lint, build, unit tests with coverage) ([#47](https://github.com/K1llly/SENG-321-PROJECT/pull/47)).
 * Added the PostgreSQL `docker-compose.yml` and the `.env.example` template for local and CI-friendly setup ([#48](https://github.com/K1llly/SENG-321-PROJECT/pull/48)).
 * Links: PRs [#47](https://github.com/K1llly/SENG-321-PROJECT/pull/47), [#48](https://github.com/K1llly/SENG-321-PROJECT/pull/48)
+
+**Sprint 4**
+* Built the **one-command Docker deployment**: multi-stage `Dockerfile` for the API, `web/Dockerfile` (React build + Nginx), and a `docker-compose.yml` with PostgreSQL, API and web plus automatic migrations and idempotent seed ([#84](https://github.com/K1llly/SENG-321-PROJECT/pull/84)); wrote `docs/Sprint-4/Docker_Run_Guide.md`.
+* Added the **integration test suite** against a real PostgreSQL, its own CI job and the test report ([#83](https://github.com/K1llly/SENG-321-PROJECT/pull/83)).
+* Links: issues [#70](https://github.com/K1llly/SENG-321-PROJECT/issues/70), [#71](https://github.com/K1llly/SENG-321-PROJECT/issues/71)
 
 
 ## 6. Serhat Eroğlu (s260201311)
@@ -139,4 +166,9 @@ Every team member works from their own GitHub account on a `feature/*` or `docs/
 * Set up the Vitest test infrastructure and enforced the coverage gates in `vitest.config.mts` (50 % overall, 80 % on the grading modules) ([#43](https://github.com/K1llly/SENG-321-PROJECT/pull/43)).
 * Ran the tests with coverage in CI and published the coverage artifact ([#49](https://github.com/K1llly/SENG-321-PROJECT/pull/49)); wrote the middleware and class API tests and reviewed the Sprint 3 PRs (#50–#52).
 * Links: PRs [#43](https://github.com/K1llly/SENG-321-PROJECT/pull/43), [#49](https://github.com/K1llly/SENG-321-PROJECT/pull/49)
+
+**Sprint 4**
+* Built the **Playwright E2E suite** and its CI job: 87 tests covering login/RBAC, grade entry and report card, scheduling and mock exams ([#79](https://github.com/K1llly/SENG-321-PROJECT/pull/79), [#85](https://github.com/K1llly/SENG-321-PROJECT/pull/85), [#88](https://github.com/K1llly/SENG-321-PROJECT/pull/88)); wrote [`docs/Sprint-4/E2E_Test_Report.md`](docs/Sprint-4/E2E_Test_Report.md).
+* Set up **SonarQube static analysis** in CI (temporary server, quality gate, artifact), fixed the critical findings, and produced the quality-gate and technical-debt reports ([#78](https://github.com/K1llly/SENG-321-PROJECT/pull/78), [#81](https://github.com/K1llly/SENG-321-PROJECT/pull/81)); added the mock exam API tests ([#80](https://github.com/K1llly/SENG-321-PROJECT/pull/80)).
+* Links: issues [#72](https://github.com/K1llly/SENG-321-PROJECT/issues/72), [#73](https://github.com/K1llly/SENG-321-PROJECT/issues/73), [#74](https://github.com/K1llly/SENG-321-PROJECT/issues/74)
 
