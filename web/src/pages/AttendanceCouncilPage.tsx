@@ -9,6 +9,14 @@ function riskBadge(status: string) {
   return <Badge tone="green">Normal</Badge>
 }
 
+function limitsSubtitle(overview: AttendanceOverview | null): string | undefined {
+  if (!overview) return undefined
+  if (overview.limits.unexcusedLimit === null || overview.limits.totalLimit === null) {
+    return 'No absence limit set for this institution.'
+  }
+  return `Limits: ${overview.limits.unexcusedLimit} unexcused / ${overview.limits.totalLimit} total absences`
+}
+
 export default function AttendanceCouncilPage() {
   const [classes, setClasses] = useState<ClassRoom[]>([])
   const [classId, setClassId] = useState('')
@@ -112,13 +120,7 @@ export default function AttendanceCouncilPage() {
       ) : (
         <Card
           title="Attendance risk and council"
-          subtitle={
-            overview
-              ? overview.limits.unexcusedLimit === null || overview.limits.totalLimit === null
-                ? 'No absence limit set for this institution.'
-                : `Limits: ${overview.limits.unexcusedLimit} unexcused / ${overview.limits.totalLimit} total absences`
-              : undefined
-          }
+          subtitle={limitsSubtitle(overview)}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex gap-1">
