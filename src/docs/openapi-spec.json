@@ -1,0 +1,3929 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Education Management System API",
+    "version": "0.3.0",
+    "description": "API contract for the MVP and Sprint 4 final scope: local authentication and RBAC, institution setup, classroom/capacity management, course and teacher assignment, daily attendance, flexible exam weighting, weighted averages, report card generation, mock exams with automatic blank/net calculation, and hybrid scheduling (teacher availability, manual placement, auto-fill and publishing).",
+    "license": {
+      "name": "MIT License",
+      "identifier": "MIT"
+    }
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Relative to the deployed host. Locally the stack is served from http://localhost:3000."
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Auth",
+      "description": "Local authentication and current-user profile."
+    },
+    {
+      "name": "Users",
+      "description": "Manager user management."
+    },
+    {
+      "name": "Setup",
+      "description": "Institution preset and setup wizard core."
+    },
+    {
+      "name": "Classes",
+      "description": "Classrooms, capacity, and enrollments."
+    },
+    {
+      "name": "Courses",
+      "description": "Courses and teacher assignment."
+    },
+    {
+      "name": "Attendance",
+      "description": "Daily attendance tracking."
+    },
+    {
+      "name": "Grading",
+      "description": "Exam weights, grade entry, and report cards."
+    },
+    {
+      "name": "Mock Exams",
+      "description": "Reusable mock exam templates, sessions, results and blank/net calculation (US-07)."
+    },
+    {
+      "name": "Scheduling",
+      "description": "Teacher availability, manual and automatic timetable planning, and publishing (US-05)."
+    }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "operationId": "loginUser",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Log in with username and password (US-01)",
+        "description": "Authenticates a user against the local database and returns a role-based JWT access token.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful login",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "description": "Invalid username or password",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                },
+                "example": {
+                  "title": "Unauthorized",
+                  "status": 401,
+                  "code": "INVALID_CREDENTIALS",
+                  "detail": "Username or password is incorrect."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Get the authenticated user's profile (US-01)",
+        "responses": {
+          "200": {
+            "description": "The authenticated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/users": {
+      "get": {
+        "operationId": "listUsers",
+        "tags": [
+          "Users"
+        ],
+        "summary": "List users (MANAGER)",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Role"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users visible to the manager",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createUser",
+        "tags": [
+          "Users"
+        ],
+        "summary": "Create a user (MANAGER)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewUser"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/setup/presets": {
+      "get": {
+        "operationId": "listPresetTemplates",
+        "tags": [
+          "Setup"
+        ],
+        "summary": "List the built-in presets the setup wizard offers (US-06, MANAGER)",
+        "description": "One preset per institution type with its grading system (MEB, UNIVERSITY or COURSE), default passing score, absence limit, report name and suggested exam weights.",
+        "responses": {
+          "200": {
+            "description": "Built-in presets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PresetTemplate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/setup/preset": {
+      "get": {
+        "operationId": "getInstitutionPreset",
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Get the active institution preset (US-06)",
+        "description": "Readable by every role so that menus and forms can adapt to the institution type. 404 until the wizard has been run.",
+        "responses": {
+          "200": {
+            "description": "The active institution preset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstitutionPreset"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateInstitutionPreset",
+        "tags": [
+          "Setup"
+        ],
+        "summary": "Create or update the organization and its institution preset (US-06, MANAGER)",
+        "description": "Creates the organization on first use and updates it afterwards: name, institution type and subtype, city and contact details, plus the academic term, passing score, and absence threshold used by the grading and attendance rules. When passingScore or absenceThreshold is left out, the defaults of the selected institution type's preset are applied (MEB schools 50 / 10 days, university 60 / 4 weeks, courses 50 / none).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateInstitutionPreset"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved institution preset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstitutionPreset"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/classes": {
+      "get": {
+        "operationId": "listClasses",
+        "tags": [
+          "Classes"
+        ],
+        "summary": "List classes and their capacity (US-02)",
+        "description": "Returns the classes/sections visible to the authenticated user, with their configured and remaining capacity.",
+        "responses": {
+          "200": {
+            "description": "Available classes and capacity information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassRoom"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createClass",
+        "tags": [
+          "Classes"
+        ],
+        "summary": "Create a class/section with a maximum capacity (US-02)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewClass"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Class created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassRoom"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/classes/{classId}": {
+      "get": {
+        "operationId": "getClass",
+        "tags": [
+          "Classes"
+        ],
+        "summary": "Get a class with its courses, teachers, and occupancy (US-02)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClassId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Class detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/classes/{classId}/enrollments": {
+      "post": {
+        "operationId": "enrollStudent",
+        "tags": [
+          "Classes"
+        ],
+        "summary": "Enroll a student in a class within an atomic capacity check (US-02)",
+        "description": "Runs the remaining-seat check and the insert inside a single transaction; a full class returns 409.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClassId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollStudent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Student enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Enrollment"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/classes/{classId}/courses": {
+      "get": {
+        "operationId": "listCourses",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "List the courses of a class (US-02)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClassId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Courses of the class",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Course"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createCourse",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "Create a course under a class (US-02, US-03)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClassId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewCourse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Course created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Course"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/classes/{classId}/teachers": {
+      "post": {
+        "operationId": "assignTeacher",
+        "tags": [
+          "Courses"
+        ],
+        "summary": "Assign a teacher to a course of a class (US-02)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClassId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignTeacher"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Teacher assigned to the course",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseTeacher"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/grading/grade-scale": {
+      "get": {
+        "operationId": "getGradeScale",
+        "tags": [
+          "Grading"
+        ],
+        "summary": "Get the pass/fail threshold and letter-grade intervals (US-04)",
+        "description": "Returns the configured grading scale of the active institution preset.",
+        "responses": {
+          "200": {
+            "description": "The active grade scale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeScale"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateGradeScale",
+        "tags": [
+          "Grading"
+        ],
+        "summary": "Configure the pass/fail threshold and letter-grade intervals (US-04, MANAGER)",
+        "description": "Saves the passing score and letter-grade minimum scores on the active institution preset. Letter grades are stored from the highest minimum score down; letters and minimum scores must be unique.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGradeScale"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved grade scale",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeScale"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/courses/{courseId}/exam-config": {
+      "get": {
+        "operationId": "getExamConfig",
+        "tags": [
+          "Grading"
+        ],
+        "summary": "Get the exam types and weights of a course (US-03)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CourseId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exam configuration of the course",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamConfigList"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateExamConfig",
+        "tags": [
+          "Grading"
+        ],
+        "summary": "Replace the exam weights of a course; the weights must sum to 100 (US-03)",
+        "description": "Only the teacher assigned to the course may configure its exam names and weights; managers can review them.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CourseId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExamConfig"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved exam configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExamConfigList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/classes/{classId}/attendance": {
+      "post": {
+        "operationId": "recordAttendance",
+        "tags": [
+          "Attendance"
+        ],
+        "summary": "Record Present/Absent/Late/Excused attendance for a class on a date (US-03)",
+        "description": "Only a teacher assigned to a course of the class may record attendance (otherwise 403). Every student must be enrolled in the class (otherwise 400 STUDENT_NOT_ENROLLED). Re-submitting the same date updates the existing records instead of duplicating them.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClassId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewAttendance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Attendance recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AttendanceRecord"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/attendance": {
+      "get": {
+        "operationId": "getStudentAttendance",
+        "tags": [
+          "Attendance"
+        ],
+        "summary": "Get a student's attendance history and absence totals (US-03)",
+        "description": "Students see only their own attendance, teachers only students of classes they teach, managers everyone. totalAbsent counts unexcused absences only; excused absences are counted in totalExcused.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StudentId"
+          },
+          {
+            "in": "query",
+            "name": "classId",
+            "required": false,
+            "description": "Limit the history to one class.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attendance history of the student",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentAttendance"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/grades": {
+      "post": {
+        "operationId": "addGrade",
+        "tags": [
+          "Grading"
+        ],
+        "summary": "Add an exam grade for a student (US-03)",
+        "description": "Records one exam score (0-100) for a configured exam name of a course; only the teacher assigned to the course may add grades.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StudentId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewGrade"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Grade successfully added"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/report-card": {
+      "get": {
+        "operationId": "getReportCard",
+        "tags": [
+          "Grading"
+        ],
+        "summary": "Get a student's weighted report card (US-04)",
+        "description": "Returns the weighted average and pass/fail result per course. When the exam weights of a course do not sum to 100, the course is returned with status PROVISIONAL; requesting a finalized report card for such a course returns 422.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StudentId"
+          },
+          {
+            "in": "query",
+            "name": "courseId",
+            "required": false,
+            "description": "Restrict the report card to a single course.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "final",
+            "required": false,
+            "description": "When true, request a finalized report card and reject incomplete exam weights with 422.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Weighted grade calculation and report card status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCard"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/UnprocessableEntity"
+          }
+        }
+      }
+    },
+    "/mock-exams/policy": {
+      "get": {
+        "operationId": "getMockExamPolicy",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Whether mock exams may affect official grades for this institution (US-07)",
+        "description": "Only a COURSES institution may create a session with affectsFinalGrade=true. Schools and universities keep mock exams as practice; the reason is returned for the UI to explain the lock.",
+        "responses": {
+          "200": {
+            "description": "Impact lock of the current institution",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamPolicy"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/mock-exams/templates": {
+      "get": {
+        "operationId": "listMockExamTemplates",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "List reusable mock exam templates (manager, teacher)",
+        "responses": {
+          "200": {
+            "description": "Templates with their sections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MockExamTemplate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMockExamTemplate",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Create a mock exam template (manager)",
+        "description": "Sections are subjects with a question count. wrongPenaltyRatio is 0 (no penalty), 3 or 4 (that many wrong answers cancel one correct one). Subjects must be unique (400 DUPLICATE_SECTION) and template names are unique (409 TEMPLATE_NAME_TAKEN).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockExamTemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Template created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamTemplate"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/mock-exams/templates/{templateId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/TemplateId"
+        }
+      ],
+      "get": {
+        "operationId": "getMockExamTemplate",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Get a mock exam template (manager, teacher)",
+        "responses": {
+          "200": {
+            "description": "The template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamTemplate"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateMockExamTemplate",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Replace a mock exam template (manager)",
+        "description": "A template already used by a session is frozen and returns 409 TEMPLATE_IN_USE.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MockExamTemplateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Template updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamTemplate"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMockExamTemplate",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Delete an unused mock exam template (manager)",
+        "responses": {
+          "204": {
+            "description": "Template deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/mock-exams/sessions": {
+      "get": {
+        "operationId": "listMockExamSessions",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "List mock exam sessions visible to the caller",
+        "description": "Managers see all sessions, teachers sessions of classes they teach, students sessions of their classes.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessions, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MockExamSessionSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMockExamSession",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Apply a template to a class as a mock exam session (manager)",
+        "description": "affectsFinalGrade=true is accepted only for COURSES institutions; otherwise the request is rejected with 400 MOCK_EXAM_CANNOT_AFFECT_OFFICIAL_GRADE.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMockExamSession"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Session created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamSessionSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/mock-exams/sessions/{sessionId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SessionId"
+        }
+      ],
+      "get": {
+        "operationId": "getMockExamSession",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Get a session with per-student results",
+        "description": "Managers and the class's teachers get every enrolled student with section and total correct/wrong/blank/net plus class averages; a student receives only their own row and no averages.",
+        "responses": {
+          "200": {
+            "description": "Session detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamSessionDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMockExamSession",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Delete a session and its results (manager)",
+        "responses": {
+          "204": {
+            "description": "Session deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/mock-exams/sessions/{sessionId}/results": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/SessionId"
+        }
+      ],
+      "put": {
+        "operationId": "saveMockExamResults",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "Enter or correct correct/wrong counts (teacher of the class)",
+        "description": "Blank and net are calculated by the server (net = correct - wrong / wrongPenaltyRatio). correct + wrong above the section's question count returns 400 QUESTION_COUNT_EXCEEDED. Re-submitting a section overwrites the previous answers.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMockExamResults"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated session detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockExamSessionDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/students/{studentId}/mock-exam-results": {
+      "get": {
+        "operationId": "getStudentMockExamResults",
+        "tags": [
+          "Mock Exams"
+        ],
+        "summary": "A student's mock exam history with nets",
+        "description": "Students see only their own results, teachers only sessions of classes they teach, managers everything.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/StudentId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mock exam history of the student",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentMockExamResults"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/schedule": {
+      "get": {
+        "operationId": "getSchedule",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Get the timetable (role-scoped)",
+        "description": "Managers see the draft schedule. Teachers and students see only a PUBLISHED schedule, scoped to their assigned courses or enrolled class.",
+        "responses": {
+          "200": {
+            "description": "Current schedule plan and visible slots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/schedule/auto-fill": {
+      "post": {
+        "operationId": "autoFillSchedule",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Auto-fill the timetable with backtracking (MANAGER, US-05)",
+        "description": "Places all course blocks without conflicts, keeps pinned slots untouched, and returns unplaced blocks with a reason instead of failing. Weekly hours default to 2 per course.",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoFillRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Placed slots and unplaced blocks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoFillResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/schedule/publish": {
+      "post": {
+        "operationId": "publishSchedule",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Publish the timetable (MANAGER, US-05)",
+        "responses": {
+          "200": {
+            "description": "Published schedule result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/schedule/slots": {
+      "post": {
+        "operationId": "createScheduleSlot",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Place a slot manually (MANAGER, US-05)",
+        "description": "Validates the slot against class, teacher and room conflicts plus teacher availability. A conflicting slot returns 409 with code SCHEDULE_CONFLICT.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScheduleSlotRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Manual slot created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleSlot"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
+    },
+    "/schedule/slots/{slotId}/pin": {
+      "patch": {
+        "operationId": "pinScheduleSlot",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Pin or unpin a slot (MANAGER, US-05)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SlotId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinSlotRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pin state updated"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/schedule/slots/{slotId}": {
+      "delete": {
+        "operationId": "deleteScheduleSlot",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Delete a slot (MANAGER, US-05)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SlotId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Slot deleted"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/teachers/me/availability": {
+      "get": {
+        "operationId": "getMyAvailability",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Get my availability (TEACHER, US-05)",
+        "responses": {
+          "200": {
+            "description": "Availability slots of the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherAvailability"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setMyAvailability",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Replace my availability (TEACHER, US-05)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAvailabilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/teachers/{teacherId}/availability": {
+      "get": {
+        "operationId": "getTeacherAvailability",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Get a teacher's availability (MANAGER or the same TEACHER)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TeacherId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Availability slots of the teacher",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherAvailability"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setTeacherAvailability",
+        "tags": [
+          "Scheduling"
+        ],
+        "summary": "Replace a teacher's availability (MANAGER)",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TeacherId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAvailabilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved availability",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherAvailability"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "JWT access token returned by POST /auth/login. The token carries the user's role (MANAGER, TEACHER, STUDENT)."
+      }
+    },
+    "parameters": {
+      "ClassId": {
+        "in": "path",
+        "name": "classId",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "CourseId": {
+        "in": "path",
+        "name": "courseId",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "StudentId": {
+        "in": "path",
+        "name": "studentId",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "TemplateId": {
+        "in": "path",
+        "name": "templateId",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SessionId": {
+        "in": "path",
+        "name": "sessionId",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "TeacherId": {
+        "in": "path",
+        "name": "teacherId",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "SlotId": {
+        "in": "path",
+        "name": "slotId",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "schemas": {
+      "Role": {
+        "type": "string",
+        "enum": [
+          "MANAGER",
+          "TEACHER",
+          "STUDENT"
+        ]
+      },
+      "InstitutionType": {
+        "type": "string",
+        "enum": [
+          "COURSES",
+          "PRIMARY_SCHOOL",
+          "MIDDLE_SCHOOL",
+          "HIGH_SCHOOL",
+          "UNIVERSITY"
+        ]
+      },
+      "ExamType": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60,
+        "description": "Free-text exam name, stored uppercase (for example MIDTERM, QUIZ 1 or PROJECT).",
+        "example": "QUIZ 1"
+      },
+      "AttendanceStatus": {
+        "type": "string",
+        "enum": [
+          "PRESENT",
+          "ABSENT",
+          "LATE",
+          "EXCUSED"
+        ]
+      },
+      "ReportStatus": {
+        "type": "string",
+        "enum": [
+          "PROVISIONAL",
+          "PASSED",
+          "FAILED"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "teacher_ahmet"
+          },
+          "password": {
+            "type": "string",
+            "format": "password"
+          }
+        }
+      },
+      "AuthToken": {
+        "type": "object",
+        "required": [
+          "token",
+          "role"
+        ],
+        "properties": {
+          "token": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "tokenType": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ],
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "description": "Token lifetime in seconds",
+            "example": 3600
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "fullName",
+          "role",
+          "isActive"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "username": {
+            "type": "string",
+            "example": "teacher_ahmet"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ahmet Yilmaz"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "NewUser": {
+        "type": "object",
+        "required": [
+          "username",
+          "password",
+          "fullName",
+          "role"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 3,
+            "example": "teacher_ahmet"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 8
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ahmet Yilmaz"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          }
+        }
+      },
+      "InstitutionPreset": {
+        "type": "object",
+        "required": [
+          "id",
+          "institutionType",
+          "academicTerm",
+          "passingScore"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Atatürk Anadolu Lisesi"
+          },
+          "institutionType": {
+            "$ref": "#/components/schemas/InstitutionType"
+          },
+          "institutionLabel": {
+            "type": "string",
+            "example": "High school (Lise)"
+          },
+          "subtype": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "ANATOLIAN"
+          },
+          "subtypeLabel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Anatolian high school (Anadolu Lisesi)"
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "İzmir"
+          },
+          "contactEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "contactPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "+90 232 000 00 00"
+          },
+          "academicTerm": {
+            "type": "string",
+            "example": "2026-2027 1st term"
+          },
+          "passingScore": {
+            "type": "number",
+            "format": "float",
+            "example": 50
+          },
+          "absenceThreshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "example": 10
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gradingSystem": {
+            "$ref": "#/components/schemas/GradingSystem"
+          },
+          "gradeScale": {
+            "type": "string",
+            "example": "0-100"
+          },
+          "absenceUnit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DAYS",
+              "WEEKS",
+              null
+            ]
+          },
+          "absenceRule": {
+            "type": "string"
+          },
+          "reportName": {
+            "type": "string",
+            "example": "Karne"
+          },
+          "termStructure": {
+            "type": "string",
+            "example": "Two terms per school year (1st and 2nd term)"
+          },
+          "gradeLevels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "Prep",
+              "9",
+              "10",
+              "11",
+              "12"
+            ]
+          },
+          "letterGrades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterGrade"
+            }
+          },
+          "suggestedExamWeights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamConfig"
+            }
+          }
+        }
+      },
+      "GradingSystem": {
+        "type": "string",
+        "enum": [
+          "MEB",
+          "UNIVERSITY",
+          "COURSE"
+        ]
+      },
+      "PresetTemplate": {
+        "type": "object",
+        "required": [
+          "institutionType",
+          "label",
+          "gradingSystem",
+          "passingScore",
+          "suggestedExamWeights"
+        ],
+        "properties": {
+          "institutionType": {
+            "$ref": "#/components/schemas/InstitutionType"
+          },
+          "label": {
+            "type": "string",
+            "example": "High school (Lise)"
+          },
+          "description": {
+            "type": "string"
+          },
+          "gradingSystem": {
+            "$ref": "#/components/schemas/GradingSystem"
+          },
+          "gradeScale": {
+            "type": "string",
+            "example": "0-100"
+          },
+          "passingScore": {
+            "type": "number",
+            "format": "float",
+            "example": 50
+          },
+          "absenceThreshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "example": 10
+          },
+          "absenceUnit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DAYS",
+              "WEEKS",
+              null
+            ]
+          },
+          "absenceRule": {
+            "type": "string"
+          },
+          "reportName": {
+            "type": "string",
+            "example": "Karne"
+          },
+          "termStructure": {
+            "type": "string"
+          },
+          "defaultAcademicTerm": {
+            "type": "string",
+            "example": "2026-2027 1st term"
+          },
+          "gradeLevels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "subtypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PresetSubtype"
+            }
+          },
+          "letterGrades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LetterGrade"
+            }
+          },
+          "suggestedExamWeights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExamConfig"
+            }
+          }
+        }
+      },
+      "PresetSubtype": {
+        "type": "object",
+        "required": [
+          "value",
+          "label"
+        ],
+        "properties": {
+          "value": {
+            "type": "string",
+            "example": "SCIENCE"
+          },
+          "label": {
+            "type": "string",
+            "example": "Science high school (Fen Lisesi)"
+          }
+        }
+      },
+      "LetterGrade": {
+        "type": "object",
+        "required": [
+          "letter",
+          "minScore",
+          "coefficient"
+        ],
+        "properties": {
+          "letter": {
+            "type": "string",
+            "example": "BA"
+          },
+          "minScore": {
+            "type": "number",
+            "example": 85
+          },
+          "coefficient": {
+            "type": "number",
+            "example": 3.5
+          }
+        }
+      },
+      "UpdateInstitutionPreset": {
+        "type": "object",
+        "required": [
+          "institutionType",
+          "academicTerm"
+        ],
+        "properties": {
+          "institutionType": {
+            "$ref": "#/components/schemas/InstitutionType"
+          },
+          "academicTerm": {
+            "type": "string",
+            "example": "2026-2027 Fall"
+          },
+          "passingScore": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 50,
+            "description": "Defaults to the preset value"
+          },
+          "absenceThreshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "example": 10,
+            "description": "Defaults to the preset value; null means no limit"
+          },
+          "organizationName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120,
+            "example": "Atatürk Anadolu Lisesi",
+            "description": "Kept when left out"
+          },
+          "subtype": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "ANATOLIAN",
+            "description": "One of the selected preset's subtypes (otherwise 400 INVALID_SUBTYPE); kept when left out"
+          },
+          "city": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 60
+          },
+          "contactEmail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "contactPhone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 30
+          }
+        }
+      },
+      "ClassRoom": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "capacity",
+          "enrolled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Mathematics Group 1"
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 20
+          },
+          "enrolled": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 15
+          },
+          "remainingCapacity": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 5
+          },
+          "presetId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NewClass": {
+        "type": "object",
+        "required": [
+          "name",
+          "capacity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Mathematics Group 1"
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 20
+          },
+          "presetId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Course": {
+        "type": "object",
+        "required": [
+          "id",
+          "classroomId",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classroomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Mathematics"
+          },
+          "code": {
+            "type": "string",
+            "example": "MATH-101"
+          },
+          "teachers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseTeacher"
+            }
+          }
+        }
+      },
+      "NewCourse": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Mathematics"
+          },
+          "code": {
+            "type": "string",
+            "example": "MATH-101"
+          }
+        }
+      },
+      "CourseTeacher": {
+        "type": "object",
+        "required": [
+          "courseId",
+          "teacherId"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teacherId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "assignedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AssignTeacher": {
+        "type": "object",
+        "required": [
+          "courseId",
+          "teacherId"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teacherId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ClassDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ClassRoom"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "courses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Course"
+                }
+              },
+              "enrollments": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Enrollment"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Enrollment": {
+        "type": "object",
+        "required": [
+          "id",
+          "studentId",
+          "classroomId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classroomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "enrolledAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "student": {
+            "description": "Returned by GET /classes/{classId} so teachers can see who is on the roster.",
+            "$ref": "#/components/schemas/EnrolledStudent"
+          }
+        }
+      },
+      "EnrolledStudent": {
+        "type": "object",
+        "required": [
+          "id",
+          "fullName",
+          "username"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "EnrollStudent": {
+        "type": "object",
+        "required": [
+          "studentId"
+        ],
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ExamConfig": {
+        "type": "object",
+        "required": [
+          "examType",
+          "weightPercentage"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examType": {
+            "$ref": "#/components/schemas/ExamType"
+          },
+          "weightPercentage": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 40
+          }
+        }
+      },
+      "ExamConfigList": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/ExamConfig"
+        }
+      },
+      "UpdateExamConfig": {
+        "type": "object",
+        "required": [
+          "weights"
+        ],
+        "properties": {
+          "weights": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/ExamConfig"
+            }
+          }
+        }
+      },
+      "NewAttendanceRecord": {
+        "type": "object",
+        "required": [
+          "studentId",
+          "status"
+        ],
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttendanceStatus"
+          }
+        }
+      },
+      "NewAttendance": {
+        "type": "object",
+        "required": [
+          "date",
+          "records"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-11"
+          },
+          "records": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/NewAttendanceRecord"
+            }
+          }
+        }
+      },
+      "AttendanceRecord": {
+        "type": "object",
+        "required": [
+          "id",
+          "studentId",
+          "date",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classroomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttendanceStatus"
+          }
+        }
+      },
+      "StudentAttendance": {
+        "type": "object",
+        "required": [
+          "studentId",
+          "records",
+          "totalAbsent",
+          "totalExcused",
+          "totalLate"
+        ],
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttendanceRecord"
+            }
+          },
+          "totalAbsent": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Unexcused absences (the absence counter)"
+          },
+          "totalExcused": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalLate": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "totalPresent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "absenceThreshold": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "From the active institution preset"
+          },
+          "overAbsenceLimit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NewGrade": {
+        "type": "object",
+        "required": [
+          "courseId",
+          "examType",
+          "score"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "examType": {
+            "$ref": "#/components/schemas/ExamType"
+          },
+          "score": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 85
+          },
+          "isMakeUp": {
+            "type": "boolean",
+            "default": false,
+            "description": "When true, the score is a make-up for the FINAL exam; examType must be FINAL."
+          }
+        }
+      },
+      "CourseReportCard": {
+        "type": "object",
+        "required": [
+          "courseId",
+          "courseName",
+          "status"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseName": {
+            "type": "string",
+            "example": "Mathematics"
+          },
+          "weightedAverage": {
+            "type": "number",
+            "format": "float",
+            "example": 65.5
+          },
+          "letterGrade": {
+            "type": "string",
+            "example": "BB"
+          },
+          "totalWeight": {
+            "type": "number",
+            "format": "float",
+            "example": 100
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportStatus"
+          }
+        }
+      },
+      "GradeScale": {
+        "type": "object",
+        "required": [
+          "passingScore",
+          "letterGrades"
+        ],
+        "properties": {
+          "passingScore": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 50
+          },
+          "letterGrades": {
+            "type": "array",
+            "description": "Ordered from the highest minimum score down.",
+            "items": {
+              "$ref": "#/components/schemas/LetterGrade"
+            }
+          }
+        }
+      },
+      "UpdateGradeScale": {
+        "type": "object",
+        "description": "Letters are trimmed and uppercased; duplicate letters or minimum scores are rejected.",
+        "required": [
+          "passingScore",
+          "letterGrades"
+        ],
+        "properties": {
+          "passingScore": {
+            "type": "number",
+            "format": "float",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 50
+          },
+          "letterGrades": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "object",
+              "required": [
+                "letter",
+                "minScore"
+              ],
+              "properties": {
+                "letter": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 10,
+                  "example": "AA"
+                },
+                "minScore": {
+                  "type": "number",
+                  "format": "float",
+                  "minimum": 0,
+                  "maximum": 100,
+                  "example": 90
+                },
+                "coefficient": {
+                  "type": "number",
+                  "format": "float",
+                  "minimum": 0,
+                  "maximum": 4,
+                  "default": 0,
+                  "example": 4
+                }
+              }
+            }
+          }
+        }
+      },
+      "ReportCard": {
+        "type": "object",
+        "required": [
+          "studentId",
+          "status",
+          "courses"
+        ],
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportStatus"
+          },
+          "finalAverage": {
+            "type": "number",
+            "format": "float",
+            "example": 65.5
+          },
+          "finalLetterGrade": {
+            "type": "string",
+            "example": "BB"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseReportCard"
+            }
+          }
+        }
+      },
+      "DayOfWeek": {
+        "type": "string",
+        "enum": [
+          "MONDAY",
+          "TUESDAY",
+          "WEDNESDAY",
+          "THURSDAY",
+          "FRIDAY"
+        ]
+      },
+      "AvailabilityStatus": {
+        "type": "string",
+        "enum": [
+          "AVAILABLE",
+          "PREFER_NOT",
+          "UNAVAILABLE"
+        ]
+      },
+      "ScheduleStatus": {
+        "type": "string",
+        "enum": [
+          "DRAFT",
+          "PUBLISHED"
+        ]
+      },
+      "TeacherAvailabilitySlot": {
+        "type": "object",
+        "required": [
+          "dayOfWeek",
+          "startTime",
+          "endTime",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "teacherId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dayOfWeek": {
+            "$ref": "#/components/schemas/DayOfWeek"
+          },
+          "startTime": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "08:45"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AvailabilityStatus"
+          }
+        }
+      },
+      "TeacherAvailability": {
+        "type": "object",
+        "required": [
+          "teacherId",
+          "fullName",
+          "slots"
+        ],
+        "properties": {
+          "teacherId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ahmet Yilmaz"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeacherAvailabilitySlot"
+            }
+          }
+        }
+      },
+      "SetAvailabilityRequest": {
+        "type": "object",
+        "required": [
+          "slots"
+        ],
+        "properties": {
+          "slots": {
+            "type": "array",
+            "maxItems": 40,
+            "items": {
+              "$ref": "#/components/schemas/TeacherAvailabilitySlot"
+            }
+          }
+        }
+      },
+      "ScheduleTeacher": {
+        "type": "object",
+        "required": [
+          "id",
+          "fullName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Ahmet Yilmaz"
+          }
+        }
+      },
+      "ScheduleSlot": {
+        "type": "object",
+        "required": [
+          "id",
+          "classroomId",
+          "classroomName",
+          "dayOfWeek",
+          "startTime",
+          "endTime",
+          "isPinned",
+          "isManualOverride",
+          "teachers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classroomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classroomName": {
+            "type": "string",
+            "example": "9-A"
+          },
+          "courseId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "courseName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Mathematics"
+          },
+          "teachers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleTeacher"
+            }
+          },
+          "dayOfWeek": {
+            "$ref": "#/components/schemas/DayOfWeek"
+          },
+          "startTime": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "08:45"
+          },
+          "isPinned": {
+            "type": "boolean"
+          },
+          "isManualOverride": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ScheduleResponse": {
+        "type": "object",
+        "required": [
+          "planId",
+          "planName",
+          "status",
+          "slots"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string",
+            "example": "Default Schedule"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScheduleStatus"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleSlot"
+            }
+          }
+        }
+      },
+      "CreateScheduleSlotRequest": {
+        "type": "object",
+        "required": [
+          "courseId",
+          "dayOfWeek",
+          "startTime",
+          "endTime"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dayOfWeek": {
+            "$ref": "#/components/schemas/DayOfWeek"
+          },
+          "startTime": {
+            "type": "string",
+            "example": "08:00"
+          },
+          "endTime": {
+            "type": "string",
+            "example": "08:45"
+          },
+          "isPinned": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "PinSlotRequest": {
+        "type": "object",
+        "required": [
+          "isPinned"
+        ],
+        "properties": {
+          "isPinned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AutoFillCourseConfig": {
+        "type": "object",
+        "required": [
+          "courseId"
+        ],
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "weeklyHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40,
+            "default": 2
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "description": "Optional block pattern; the sum must equal weeklyHours."
+          }
+        }
+      },
+      "AutoFillRequest": {
+        "type": "object",
+        "properties": {
+          "courses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AutoFillCourseConfig"
+            }
+          }
+        }
+      },
+      "UnplacedBlock": {
+        "type": "object",
+        "required": [
+          "blockId",
+          "label",
+          "classroomId",
+          "courseId",
+          "hours",
+          "reason"
+        ],
+        "properties": {
+          "blockId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string",
+            "example": "9-A - Mathematics block 1"
+          },
+          "classroomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "courseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "hours": {
+            "type": "integer",
+            "example": 2
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "INSUFFICIENT_TEACHER_AVAILABILITY",
+              "NO_CONTIGUOUS_FREE_SLOT",
+              "INVALID_BLOCK"
+            ]
+          }
+        }
+      },
+      "AutoFillResult": {
+        "type": "object",
+        "required": [
+          "planId",
+          "planName",
+          "placedCount",
+          "placed",
+          "unplaced"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string",
+            "example": "Default Schedule"
+          },
+          "placedCount": {
+            "type": "integer",
+            "example": 6
+          },
+          "placed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "classroomId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "courseId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "teacherIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "dayOfWeek": {
+                  "$ref": "#/components/schemas/DayOfWeek"
+                },
+                "period": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 8
+                },
+                "startTime": {
+                  "type": "string",
+                  "example": "08:00"
+                },
+                "endTime": {
+                  "type": "string",
+                  "example": "08:45"
+                }
+              }
+            }
+          },
+          "unplaced": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnplacedBlock"
+            }
+          }
+        }
+      },
+      "PublishResult": {
+        "type": "object",
+        "required": [
+          "planId",
+          "status",
+          "slotCount"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScheduleStatus"
+          },
+          "publishedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "slotCount": {
+            "type": "integer",
+            "example": 12
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "title",
+          "status",
+          "code"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "example": "INVALID_GRADE_VALUE"
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "MockExamPolicy": {
+        "type": "object",
+        "required": [
+          "institutionType",
+          "affectsFinalGradeAllowed",
+          "reason"
+        ],
+        "properties": {
+          "institutionType": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InstitutionType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "affectsFinalGradeAllowed": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the impact lock is on; null when it is off."
+          }
+        }
+      },
+      "MockExamSectionInput": {
+        "type": "object",
+        "required": [
+          "subject",
+          "questionCount"
+        ],
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60,
+            "example": "Türkçe"
+          },
+          "questionCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "example": 40
+          }
+        }
+      },
+      "MockExamTemplateInput": {
+        "type": "object",
+        "required": [
+          "name",
+          "wrongPenaltyRatio",
+          "sections"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "example": "TYT Deneme"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "wrongPenaltyRatio": {
+            "type": "integer",
+            "enum": [
+              0,
+              3,
+              4
+            ],
+            "example": 4
+          },
+          "sections": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/MockExamSectionInput"
+            }
+          }
+        }
+      },
+      "MockExamSection": {
+        "type": "object",
+        "required": [
+          "id",
+          "subject",
+          "questionCount",
+          "position"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer"
+          },
+          "position": {
+            "type": "integer"
+          }
+        }
+      },
+      "MockExamTemplate": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "wrongPenaltyRatio",
+          "totalQuestions",
+          "sections",
+          "sessionCount",
+          "inUse"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wrongPenaltyRatio": {
+            "type": "integer",
+            "enum": [
+              0,
+              3,
+              4
+            ]
+          },
+          "totalQuestions": {
+            "type": "integer"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MockExamSection"
+            }
+          },
+          "sessionCount": {
+            "type": "integer"
+          },
+          "inUse": {
+            "type": "boolean",
+            "description": "True when a session uses the template; it can then no longer be changed."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "NewMockExamSession": {
+        "type": "object",
+        "required": [
+          "templateId",
+          "classroomId",
+          "title",
+          "examDate"
+        ],
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classroomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "example": "TYT Deneme 1"
+          },
+          "examDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "affectsFinalGrade": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "MockExamSessionSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "examDate",
+          "affectsFinalGrade",
+          "classroom",
+          "template"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "examDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "affectsFinalGrade": {
+            "type": "boolean",
+            "description": "Re-checked against the current institution type on every read; always false outside COURSES."
+          },
+          "classroom": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "template": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "wrongPenaltyRatio": {
+                "type": "integer"
+              },
+              "totalQuestions": {
+                "type": "integer"
+              }
+            }
+          },
+          "participantCount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Students with at least one entered section; null for a student caller and absent from a student history entry."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MockExamSectionResult": {
+        "type": "object",
+        "required": [
+          "sectionId",
+          "subject",
+          "questionCount",
+          "correct",
+          "wrong",
+          "blank",
+          "net"
+        ],
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "questionCount": {
+            "type": "integer"
+          },
+          "correct": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "wrong": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "blank": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "net": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "MockExamStudentResult": {
+        "type": "object",
+        "required": [
+          "studentId",
+          "fullName",
+          "username",
+          "hasResults",
+          "complete",
+          "sections",
+          "totalCorrect",
+          "totalWrong",
+          "totalBlank",
+          "totalNet"
+        ],
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "hasResults": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "Every section has been entered."
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MockExamSectionResult"
+            }
+          },
+          "totalCorrect": {
+            "type": "integer"
+          },
+          "totalWrong": {
+            "type": "integer"
+          },
+          "totalBlank": {
+            "type": "integer"
+          },
+          "totalNet": {
+            "type": "number"
+          }
+        }
+      },
+      "MockExamSessionDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/MockExamSessionSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "sections",
+              "students"
+            ],
+            "properties": {
+              "sections": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/MockExamSection"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "averageNet": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              },
+              "averageNet": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Class average total net; null for students."
+              },
+              "students": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/MockExamStudentResult"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "SaveMockExamResults": {
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "studentId",
+                "sections"
+              ],
+              "properties": {
+                "studentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sections": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "sectionId",
+                      "correct",
+                      "wrong"
+                    ],
+                    "properties": {
+                      "sectionId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "correct": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "wrong": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "StudentMockExamResults": {
+        "type": "object",
+        "required": [
+          "studentId",
+          "sessions"
+        ],
+        "properties": {
+          "studentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sessions": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/MockExamSessionSummary"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MockExamSectionResult"
+                      }
+                    },
+                    "totalCorrect": {
+                      "type": "integer"
+                    },
+                    "totalWrong": {
+                      "type": "integer"
+                    },
+                    "totalBlank": {
+                      "type": "integer"
+                    },
+                    "totalNet": {
+                      "type": "number"
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "Invalid request (e.g., grade out of range or invalid capacity)",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, expired or invalid bearer token",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Authenticated user is not allowed to access this resource",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The requested resource was not found",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Conflict such as a full classroom or a duplicate resource",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "UnprocessableEntity": {
+        "description": "Exam weights do not sum to 100, so a finalized report card cannot be produced",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  }
+}
