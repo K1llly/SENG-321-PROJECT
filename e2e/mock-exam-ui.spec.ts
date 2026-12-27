@@ -6,6 +6,8 @@ const RULES = { passingScore: 50, absenceThreshold: 10 };
 
 async function loginAs(page: Page, username: string): Promise<void> {
   await page.goto("/login");
+  // The app may still be loading the current user and would store it again after the clear.
+  await page.waitForLoadState("networkidle");
   await page.evaluate(() => localStorage.clear());
   await signIn(page, username);
 }
